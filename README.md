@@ -1,21 +1,27 @@
 # Zen LocalExile Mods
 
-Quality-of-life mods for LocalExile 0.10.0-beta, maintained by Zen. This repository follows the LocalExile-Mods catalog layout so Waypoint can discover, build and update both mods directly from GitHub.
+Quality-of-life mods for LocalExile, maintained by **Zen**.
 
-## Included mods
+## Included Mods
 
-- **ZenExile** (`mods/zenexile`) - server-side QoL: auto-open nearby doors, chests, strongboxes, essences, Abyssal Troves, Blight chests and Legion chests; fixed character size; currency and map vacuum to stash; Headhunter stolen-mod filter. No client plugin is required.
-- **ZenMap** (`mods/zenmap`) - hybrid server + client minimap mod: reveals the full map layout on entry via the native `Stat.MapMinimapRevealed` area stat, with a Full Map Reveal toggle in the in-game MODS menu. Requires LocalExile Client Extender (LECE) with Client SDK 1.9.x.
+* **ZenExile** (`mods/zenexile`)
+  * **Auto-Open**: Automatically opens nearby chests, doors, and breakables, plus league chests without needing to walk up to them (Abyssal Troves, Blight Chests, Legion War Chests / Hoards, and unearthed Expedition chests). Strongboxes and Essences are optional.
+  * **Loot Vacuum**: Automatically pulls currency, maps, fragments, essences, scarabs, catalysts, oils, Breach/Delirium splinters, and divination cards directly into your stash and league lockers with Affinity support (disabled in towns/hideouts; ignores gear, flasks, and jewels).
+  * **Expanded Currencies Synergy**: Automatically detects the **Expanded Currencies** mod and routes new-league currency items directly into your expanded currency stash tab.
+  * **Fixed Character Size**: Locks your character model scale at 100% (prevents visual gigantism from Headhunter and shrines while keeping all AoE bonuses).
+  * **Headhunter Mod Filter**: Individually blocks 7 selected stolen monster modifiers (Shroud Walker, Ice Prison, Temporal Bubble, Echoist, Mana Siphoner, Magma Barrier, and Trickster).
 
-## Installation
+* **ZenMap** (`mods/zenmap`) *(requires LECE)*
+  * **Full Map Reveal**: Reveals the entire map layout and walls as soon as you enter an area.
+  * **Settings**: Toggle in-game via **Esc → MODS → ZenMap** (enable in your hideout before opening a map).
 
-1. Open Waypoint and go to **Mods -> Another mod repository**.
-2. Add the repository URL: `https://github.com/ZenExile/Zen-LocalExile-Mods`
-3. Install **ZenExile** and/or **ZenMap** from the repository. Waypoint installs the release packages indexed in `releases.json`: tag `zenexile-v1.0.0` with asset `zenexile-1.0.0.zip`, and tag `zenmap-v1.0.0` with asset `zenmap-1.0.0.zip`.
-4. Publish future versions as new `<id>-v<version>` tags with `<id>-<version>.zip` assets so Waypoint can check `releases.json` and auto-update installed mods. Enable the mods in Waypoint; ZenMap settings are available in **Esc -> MODS** in game.
+## Installation & Auto-Updates
 
-ZenExile's options are edited in Waypoint's settings editor. ZenMap's Full Map Reveal setting applies to the next newly created non-town, non-hideout area.
+1. Open **Waypoint** and go to **Mods → Catalog**.
+2. Add the repository URL: `https://github.com`
+3. Click **Install** on **ZenExile** and/or **ZenMap**, then enable them in **My Mods**.
+4. Use **Update** in Waypoint whenever new versions are released (or grab the standalone ZIPs from the [Releases](https://github.com) page).
 
-## Feedback and testing
+## Feedback and Testing
 
-Feedback, bug reports and testing on current LocalExile builds are welcome. Please open an issue with your LocalExile version, the mod version, steps to reproduce and any relevant log lines.
+Feedback, bug reports, and testing are very welcome! Please open an issue with your LocalExile version, mod version, steps to reproduce, and relevant log lines.
