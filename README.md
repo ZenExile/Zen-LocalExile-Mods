@@ -6,7 +6,7 @@ Quality-of-life mods for LocalExile.
 
 * **ZenExile** (`mods/zenexile`)
   * **Auto-Open**: Automatically opens nearby chests, doors, and breakables, plus league chests without needing to walk up to them (Abyssal Troves, Blight Chests, Legion War Chests / Hoards, and unearthed Expedition chests). Strongboxes and Essences are optional.
-  * **Loot Vacuum**: Automatically pulls currency, maps, fragments, essences, scarabs, catalysts, oils, Breach/Delirium splinters, and divination cards directly into your stash and league lockers with Affinity support (disabled in towns/hideouts; ignores gear, flasks, and jewels).
+  * **Direct-to-Stash Loot Vacuum**: Unlike standard pickup mods that fill up your backpack, this pulls currency, maps, fragments, essences, scarabs, catalysts, oils, Breach/Delirium splinters, and divination cards **directly into your stash tabs and league lockers** with full Affinity support (disabled in towns/hideouts; never touches gear, flasks, or jewels).
   * **Expanded Currencies Synergy**: Automatically detects the **Expanded Currencies** mod and routes new-league currency items directly into your expanded currency stash tab.
   * **Fixed Character Size**: Locks your character model scale at 100% (prevents visual gigantism from Headhunter and shrines while keeping all AoE bonuses).
   * **Headhunter Mod Filter**: Individually blocks 7 selected stolen monster modifiers (Shroud Walker, Ice Prison, Temporal Bubble, Echoist, Mana Siphoner, Magma Barrier, and Trickster).
