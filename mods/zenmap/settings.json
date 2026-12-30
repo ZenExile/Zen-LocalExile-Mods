@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "settings": {
+    "fullMapReveal": {
+      "type": "bool",
+      "default": true,
+      "label": "Full Map Reveal",
+      "description": "Reveals the entire map layout and terrain upon entering an area (configure in Hideout/Town before opening a map).",
+      "applies": "now"
+    }
+  }
+}

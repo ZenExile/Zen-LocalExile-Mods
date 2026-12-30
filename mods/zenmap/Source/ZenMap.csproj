@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+    <AssemblyName>ZenMap</AssemblyName>
+    <RootNamespace>ZenMap.Server</RootNamespace>
+    <Version>1.0.0</Version>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+
+    <!-- Portable LocalExile root: set the LocalExileRoot MSBuild property or the LOCALEXILE_ROOT environment variable. -->
+    <LocalExileRoot Condition="'$(LocalExileRoot)' == ''">$(LOCALEXILE_ROOT)</LocalExileRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="ZenMapClientMod.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\mod.json" Link="mod.json" Condition="Exists('..\mod.json')" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\settings.json" Link="settings.json" Condition="Exists('..\settings.json')" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\README.md" Link="README.md" Condition="Exists('..\README.md')" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="GameServer.Modding">
+      <HintPath>$(LocalExileRoot)\app\GameServer.Modding.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="GameServer.Gateway">
+      <HintPath>$(LocalExileRoot)\app\GameServer.Gateway.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="GameServer.Core">
+      <HintPath>$(LocalExileRoot)\app\GameServer.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="GameServer.Data">
+      <HintPath>$(LocalExileRoot)\app\GameServer.Data.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="GameServer.Storage">
+      <HintPath>$(LocalExileRoot)\app\GameServer.Storage.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="game">
+      <HintPath>$(LocalExileRoot)\Modules\Core\Game\bin\game.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

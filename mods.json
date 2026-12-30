@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "mods": [
+    {
+      "id": "ZenExile",
+      "name": "ZenExile",
+      "description": "Unified server-side QoL complex: auto-open doors/chests/strongboxes/essences plus Abyssal Troves, Blight chests and Legion War Chests/War Hoards on approach, fixed character size, currency and map vacuum to stash, Headhunter stolen-mod filter.",
+      "author": "Zen",
+      "version": "1.0.0",
+      "compatibleClientVersions": ["0.10.0-beta"],
+      "kind": "feature",
+      "type": "project",
+      "path": "mods/ZenExile",
+      "depends": ["Game"],
+      "leagues": "all",
+      "settings": true
+    },
+    {
+      "id": "zenmap",
+      "name": "ZenMap",
+      "description": "Native minimap quality-of-life mod: reveals the full map layout upon entering an area via the native server-side MapMinimapRevealed stat.",
+      "author": "Zen",
+      "version": "1.0.0",
+      "compatibleClientVersions": ["0.10.0-beta"],
+      "kind": "feature",
+      "type": "project",
+      "path": "mods/zenmap",
+      "depends": ["Game"],
+      "leagues": "all",
+      "settings": true
+    }
+  ]
+}

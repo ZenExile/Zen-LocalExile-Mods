@@ -1,0 +1,32 @@
+{
+  "id": "zenmap",
+  "name": "ZenMap",
+  "description": "Native minimap quality-of-life mod: reveals the full map layout upon entering an area via the native server-side MapMinimapRevealed stat.",
+  "author": "Zen",
+  "version": "1.0.0",
+  "compatibleClientVersions": [
+    "0.10.0-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "nativeClient": {
+    "required": false,
+    "sdkVersionRange": ">=1.9.0 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d",
+      "3.29.3c"
+    ],
+    "assembly": "ZenMap.Client.dll",
+    "overlays": [],
+    "replaces": [],
+    "rawAccess": false,
+    "serverHalf": {
+      "id": "zenmap",
+      "minVersion": "1.0.0",
+      "supportsGracefulFallback": true,
+      "channelName": "zenmap"
+    }
+  }
+}
