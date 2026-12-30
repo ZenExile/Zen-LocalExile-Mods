@@ -18,7 +18,7 @@ Quality-of-life mods for LocalExile.
 ## Installation & Auto-Updates
 
 1. Open **Waypoint** and go to **Mods → Catalog**.
-2. Add the repository URL: `https://github.com`
+2. Add the repository URL: `https://github.com/ZenExile/Zen-LocalExile-Mods`
 3. Click **Install** on **ZenExile** and/or **ZenMap**, then enable them in **My Mods**.
 4. Use **Update** in Waypoint whenever new versions are released (or grab the standalone ZIPs from the [Releases](https://github.com) page).
 
