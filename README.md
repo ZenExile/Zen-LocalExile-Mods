@@ -1,6 +1,6 @@
 # Zen LocalExile Mods
 
-Quality-of-life mods for LocalExile, maintained by **Zen**.
+Quality-of-life mods for LocalExile.
 
 ## Included Mods
 
