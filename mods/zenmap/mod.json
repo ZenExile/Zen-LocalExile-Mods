@@ -18,7 +18,7 @@
       "3.29.3d",
       "3.29.3c"
     ],
-    "assembly": "ZenMap.Client.dll",
+    "assembly": "Client/Mods/zenmap/ZenMap.Client.dll",
     "overlays": [],
     "replaces": [],
     "rawAccess": false,
