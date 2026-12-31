@@ -9,7 +9,7 @@ using GameServer.Modding;
 namespace ZenMap.Server;
 
 /// <summary>
-/// ZenMap 1.0.0 server half: native map reveal through <c>Stat.MapMinimapRevealed</c> (1328) in
+/// ZenMap 1.0.1 server half: native map reveal through <c>Stat.MapMinimapRevealed</c> (1328) in
 /// the area stats sent when a new non-town/non-hideout instance is created (the Heist/Mirage path).
 /// Per-character settings arrive from the LECE client over the <c>NMOD</c> bridge and apply to the
 /// next opened area; no live area-stat updates are sent to an already loaded map.
@@ -32,7 +32,7 @@ public sealed class ZenMapServerMod : IMod, IDisposable
 
         _hooks.Add(Client.OnRuleset(_owner, Client.DefaultRulesetId, OnRuleset));
         _hooks.Add(InstanceEvents.AreaStats.Add(_owner, OnAreaStats));
-        mod.Log("ZenMap 1.0.0 server initialized: MapMinimapRevealed (1328) instance-creation AreaStats hook + NMOD settings bridge ready.");
+        mod.Log("ZenMap 1.0.1 server initialized: MapMinimapRevealed (1328) instance-creation AreaStats hook + NMOD settings bridge ready.");
     }
 
     public void Dispose()

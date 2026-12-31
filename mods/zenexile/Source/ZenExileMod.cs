@@ -36,29 +36,25 @@ public sealed class ZenExileMod : IMod, IDisposable
         AutoOpenGroup AutoOpen,
         CharacterVisualsGroup CharacterVisuals,
         LootVacuumGroup LootVacuum,
+        MapVacuumFiltersGroup MapVacuumFilters,
         HeadhunterFilterGroup HeadhunterFilter
     );
 
     public sealed partial record AutoOpenGroup(
-        bool AutoOpenEnabled = true,
-        double AutoOpenRadius = 45,
+        bool AutoOpenEnabled = false,
+        int AutoOpenRadius = 45,
         bool AutoOpenStrongboxes = false,
         bool AutoOpenEssences = false
     );
 
     public sealed partial record CharacterVisualsGroup(
-        bool FixedCharSize = true
+        bool FixedCharSize = false
     );
 
     public sealed partial record LootVacuumGroup(
-        bool CurrencyVacuumEnabled = true,
-        double CurrencyVacuumRadius = 60,
-        bool MapVacuumEnabled = true,
-        double MapVacuumRadius = 60,
-        int MapVacuumMinTier = 1,
-        bool MapVacuumUnique = false,
-        bool MapVacuumGuardian = false,
+        bool CurrencyVacuumEnabled = false,
         bool ModdedCurrencyToExpandedStash = false,
+        int CurrencyVacuumRadius = 60,
         bool EssenceVacuum = false,
         bool FragmentVacuum = false,
         bool DelveVacuum = false,
@@ -69,9 +65,27 @@ public sealed class ZenExileMod : IMod, IDisposable
         bool DivinationCardVacuum = false
     );
 
+    public sealed partial record MapVacuumFiltersGroup(
+        bool MapVacuumEnabled = false,
+        int MapVacuumRadius = 60,
+        int MapVacuumMinTier = 1,
+        bool VacuumNormalMaps = false,
+        bool VacuumCorruptedNormalMaps = false,
+        bool VacuumMagicMaps = false,
+        bool VacuumCorruptedMagicMaps = false,
+        bool VacuumRareMaps = false,
+        bool VacuumCorruptedRareMaps = false,
+        bool VacuumUniqueMaps = false,
+        bool VacuumCorruptedUniqueMaps = false,
+        bool VacuumNightmareMaps = false,
+        bool VacuumCorruptedNightmareMaps = false,
+        bool VacuumGuardianMaps = false,
+        bool VacuumCorruptedGuardianMaps = false
+    );
+
     public sealed partial record HeadhunterFilterGroup(
-        bool HhNoShroudWalker = true,
-        bool HhNoIcePrison = true,
+        bool HhNoShroudWalker = false,
+        bool HhNoIcePrison = false,
         bool HhNoTemporalBubble = false,
         bool HhNoEchoist = false,
         bool HhNoManaSiphoner = false,
@@ -164,6 +178,17 @@ public sealed class ZenExileMod : IMod, IDisposable
     static MethodInfo? _chestOpenMethod, _chestPlayOpenMethod, _chestDropAfterOpenMethod;
     static double _chestDropDelaySeconds = 0.25;
     static object? _abyssEncounter, _blightEncounter, _legionModule, _expeditionEncounter;
+    // Cached Heist Smuggler's Cache / Mirage Djinn's Cache / Settlers Lost Shipment / Breach Grasping Coffer bindings.
+    static bool _extendedAutoOpenResolved;
+    static long _extendedBindRetryAt;
+    static Type? _heistType, _mirageRealmType, _mirageCachesType, _settlersOreType, _breachType, _breachTablesType;
+    static MethodInfo? _heistForMethod, _heistOpenMethod;
+    static object? _heistEncounter, _settlersEncounter, _breachEncounter;
+    static FieldInfo? _mirageStatesField;
+    static MethodInfo? _mirageStatesTryGetMethod, _mirageOpenMethod, _mirageSaveMethod;
+    static MethodInfo? _settlersOfMethod, _settlersDropLootMethod, _settlersOpenLostShipmentMethod;
+    static MethodInfo? _breachOfMethod, _breachAtlasMethod, _breachRngMethod, _breachAreaLevelMethod;
+    static MethodInfo? _breachShowChestMethod, _breachDropRewardsMethod, _breachSaveMethod, _breachSetObjectTransitionMethod;
     static string _mechanicBindLineLogged = "";
 
     // ====================================================================================
@@ -315,6 +340,7 @@ public sealed class ZenExileMod : IMod, IDisposable
         new AutoOpenGroup(),
         new CharacterVisualsGroup(),
         new LootVacuumGroup(),
+        new MapVacuumFiltersGroup(),
         new HeadhunterFilterGroup()
     );
     readonly object _settingsLock = new();
@@ -329,7 +355,16 @@ public sealed class ZenExileMod : IMod, IDisposable
     public void Load(IModContext mod)
     {
         _mod = mod;
-        _settings = mod.Settings<SettingsModel>() ?? _settings;
+        try
+        {
+            _settings = mod.Settings<SettingsModel>() ?? _settings;
+        }
+        catch (Exception e)
+        {
+            mod.Log($"ZenExile settings load failed; using defaults: {e.Message}");
+        }
+        _settings = ZenExileServerSync.LoadOrSeedLiveSettings(_mod, _settings);
+        _subscriptions.Add(Client.OnRuleset(_mod.Manifest.Id, Client.DefaultRulesetId, OnSettingsSyncAsync));
 
         // Initialize portable debug log path from context.Folder (never from mod's binaries folder).
         // context.Folder is Mods/Binaries/<id>, so the server root (which holds data/mods/) is three levels up.
@@ -338,6 +373,7 @@ public sealed class ZenExileMod : IMod, IDisposable
         {
             var logDir = Path.GetDirectoryName(_debugLogPath);
             if (logDir is not null) Directory.CreateDirectory(logDir);
+            _lastLoggedAreaId = null;
             File.WriteAllText(_debugLogPath, $"ZenExile debug log started at {DateTime.UtcNow:O}\n");
         }
         catch { _debugLogPath = null; }
@@ -356,7 +392,7 @@ public sealed class ZenExileMod : IMod, IDisposable
         DebugLog($"  AutoOpen: enabled={_settings.AutoOpen.AutoOpenEnabled}, radius={_settings.AutoOpen.AutoOpenRadius}, strongboxes={_settings.AutoOpen.AutoOpenStrongboxes}, essences={_settings.AutoOpen.AutoOpenEssences}");
         DebugLog($"  FixedCharSize: {_settings.CharacterVisuals.FixedCharSize}");
         DebugLog($"  CurrencyVacuum: enabled={_settings.LootVacuum.CurrencyVacuumEnabled}, radius={_settings.LootVacuum.CurrencyVacuumRadius}");
-        DebugLog($"  MapVacuum: enabled={_settings.LootVacuum.MapVacuumEnabled}, radius={_settings.LootVacuum.MapVacuumRadius}, minTier={_settings.LootVacuum.MapVacuumMinTier}, unique={_settings.LootVacuum.MapVacuumUnique}, guardian={_settings.LootVacuum.MapVacuumGuardian}");
+        DebugLog($"  MapVacuum: enabled={_settings.MapVacuumFilters.MapVacuumEnabled}, radius={_settings.MapVacuumFilters.MapVacuumRadius}, minTier={_settings.MapVacuumFilters.MapVacuumMinTier}, normal={_settings.MapVacuumFilters.VacuumNormalMaps}/{_settings.MapVacuumFilters.VacuumCorruptedNormalMaps}, magic={_settings.MapVacuumFilters.VacuumMagicMaps}/{_settings.MapVacuumFilters.VacuumCorruptedMagicMaps}, rare={_settings.MapVacuumFilters.VacuumRareMaps}/{_settings.MapVacuumFilters.VacuumCorruptedRareMaps}, unique={_settings.MapVacuumFilters.VacuumUniqueMaps}/{_settings.MapVacuumFilters.VacuumCorruptedUniqueMaps}, nightmare={_settings.MapVacuumFilters.VacuumNightmareMaps}/{_settings.MapVacuumFilters.VacuumCorruptedNightmareMaps}, guardian={_settings.MapVacuumFilters.VacuumGuardianMaps}/{_settings.MapVacuumFilters.VacuumCorruptedGuardianMaps}");
         DebugLog($"  ModdedCurrencyToExpandedStash: {_settings.LootVacuum.ModdedCurrencyToExpandedStash}");
         DebugLog($"  EssenceVacuum: {_settings.LootVacuum.EssenceVacuum}, FragmentVacuum: {_settings.LootVacuum.FragmentVacuum}, DelveVacuum: {_settings.LootVacuum.DelveVacuum}");
         DebugLog($"  BlightVacuum: {_settings.LootVacuum.BlightVacuum}, DeliriumVacuum: {_settings.LootVacuum.DeliriumVacuum}, BreachVacuum: {_settings.LootVacuum.BreachVacuum}");
@@ -387,7 +423,7 @@ public sealed class ZenExileMod : IMod, IDisposable
         // --- Player leaving: clean per-player state ---
         _subscriptions.Add(GameEvents.PlayerLeaving.Add(id, OnPlayerLeaving));
 
-        _mod.Log($"ZenExile loaded (v{_mod.Manifest.Version}): auto-open={_settings.AutoOpen.AutoOpenEnabled}, fixed-size={_settings.CharacterVisuals.FixedCharSize}, currency-vacuum={_settings.LootVacuum.CurrencyVacuumEnabled}, map-vacuum={_settings.LootVacuum.MapVacuumEnabled}, hh-filter={_settings.HeadhunterFilter.HhNoShroudWalker || _settings.HeadhunterFilter.HhNoIcePrison || _settings.HeadhunterFilter.HhNoTemporalBubble || _settings.HeadhunterFilter.HhNoEchoist || _settings.HeadhunterFilter.HhNoManaSiphoner || _settings.HeadhunterFilter.HhNoMagmaBarrier || _settings.HeadhunterFilter.HhNoTrickster}.");
+        _mod.Log($"ZenExile loaded (v{_mod.Manifest.Version}): auto-open={_settings.AutoOpen.AutoOpenEnabled}, fixed-size={_settings.CharacterVisuals.FixedCharSize}, currency-vacuum={_settings.LootVacuum.CurrencyVacuumEnabled}, map-vacuum={_settings.MapVacuumFilters.MapVacuumEnabled}, hh-filter={_settings.HeadhunterFilter.HhNoShroudWalker || _settings.HeadhunterFilter.HhNoIcePrison || _settings.HeadhunterFilter.HhNoTemporalBubble || _settings.HeadhunterFilter.HhNoEchoist || _settings.HeadhunterFilter.HhNoManaSiphoner || _settings.HeadhunterFilter.HhNoMagmaBarrier || _settings.HeadhunterFilter.HhNoTrickster}.");
     }
 
     public void Dispose()
@@ -410,12 +446,32 @@ public sealed class ZenExileMod : IMod, IDisposable
     // Debug log (portable, deduplicated)
     // ====================================================================================
 
+        const int DebugLogMaxLines = 1000;
+    const int DebugLogStartupLines = 30;
+    const int DebugLogEventLines = 970;
+    void AppendDebugLogLineLocked(string line)
+    {
+        if (_debugLogPath is null) return;
+        var lines = new List<string>();
+        if (File.Exists(_debugLogPath)) lines.AddRange(File.ReadAllLines(_debugLogPath));
+        lines.Add(line);
+        if (lines.Count > DebugLogMaxLines)
+        {
+            int keepHead = Math.Min(DebugLogStartupLines, lines.Count);
+            var kept = new List<string>(DebugLogMaxLines);
+            kept.AddRange(lines.GetRange(0, keepHead));
+            int tailTake = Math.Min(DebugLogEventLines, lines.Count - keepHead);
+            kept.AddRange(lines.GetRange(lines.Count - tailTake, tailTake));
+            lines = kept;
+        }
+        File.WriteAllLines(_debugLogPath, lines);
+    }
     void DebugLog(string message)
     {
         if (_debugLogPath is null) return;
         lock (_debugLogLock)
         {
-            try { File.AppendAllText(_debugLogPath, $"[{DateTime.UtcNow:HH:mm:ss.fff}] {message}\n"); }
+            try { AppendDebugLogLineLocked($"[{DateTime.UtcNow:HH:mm:ss.fff}] {message}"); }
             catch { }
         }
     }
@@ -430,7 +486,7 @@ public sealed class ZenExileMod : IMod, IDisposable
             var k = (key, playerName);
             if (_debugLastTick.TryGetValue(k, out double last) && seconds - last < 1.0) return;
             _debugLastTick[k] = seconds;
-            try { File.AppendAllText(_debugLogPath, $"[{DateTime.UtcNow:HH:mm:ss.fff}] {message}\n"); }
+            try { AppendDebugLogLineLocked($"[{DateTime.UtcNow:HH:mm:ss.fff}] {message}"); }
             catch { }
         }
     }
@@ -462,7 +518,8 @@ public sealed class ZenExileMod : IMod, IDisposable
         return $"[Init] RunChestsOpened={St(runChests)}, RunBreakablesHit={St(runBreakables)}, OpenNear={St(_strongboxOpenNearMethod is not null)}, MapEssences.Areas={St(_essencesStore is not null)}, ExpandedCurrencies={St(_expandedTryDepositItem is not null)}, Abyss={abyss}, Blight={blight}, Legion={legion}, Expedition={expedition}, ExpLocker={expLocker}, HeistLocker={heistLocker}, {hh}";
     }
 
-    // Per-area log rotation: overwrite ZenExile_debug.log with a fresh area header.
+    // Session log: append area headers without clearing; finalizer keeps first 30 + last 970 lines (max 1000).
+        static string? _lastLoggedAreaId;
     void ResetDebugLogForArea(string areaId)
     {
         if (_debugLogPath is null) return;
@@ -470,13 +527,12 @@ public sealed class ZenExileMod : IMod, IDisposable
         {
             try
             {
-                var sb = new StringBuilder();
-                sb.AppendLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] [Area] Entered {areaId}");
+                if (string.Equals(_lastLoggedAreaId, areaId, StringComparison.Ordinal)) return;
+                _lastLoggedAreaId = areaId;
+                AppendDebugLogLineLocked($"[{DateTime.UtcNow:HH:mm:ss.fff}] [Area] Entered {areaId}");
                 if (_hhBoundLine is not null)
-                    sb.AppendLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] {_hhBoundLine}");
-                sb.AppendLine($"[{DateTime.UtcNow:HH:mm:ss.fff}] {BuildInitLine()}");
-                File.WriteAllText(_debugLogPath, sb.ToString());
-                _debugLastTick.Clear();
+                    AppendDebugLogLineLocked($"[{DateTime.UtcNow:HH:mm:ss.fff}] {_hhBoundLine}");
+                AppendDebugLogLineLocked($"[{DateTime.UtcNow:HH:mm:ss.fff}] {BuildInitLine()}");
             }
             catch { }
         }
@@ -578,7 +634,7 @@ public sealed class ZenExileMod : IMod, IDisposable
             sb.AppendLine("ACTIVE SETTINGS:");
             sb.AppendLine($"  AutoOpen.Enabled={s.AutoOpen.AutoOpenEnabled}, AutoOpen.Radius={s.AutoOpen.AutoOpenRadius}, Strongboxes={s.AutoOpen.AutoOpenStrongboxes}, Essences={s.AutoOpen.AutoOpenEssences}");
             sb.AppendLine($"  CharacterVisuals.FixedCharSize={s.CharacterVisuals.FixedCharSize}");
-            sb.AppendLine($"  LootVacuum.Currency={s.LootVacuum.CurrencyVacuumEnabled} (radius {s.LootVacuum.CurrencyVacuumRadius}), Map={s.LootVacuum.MapVacuumEnabled} (radius {s.LootVacuum.MapVacuumRadius}, minTier={s.LootVacuum.MapVacuumMinTier}, unique={s.LootVacuum.MapVacuumUnique}, guardian={s.LootVacuum.MapVacuumGuardian})");
+            sb.AppendLine($"  LootVacuum.Currency={s.LootVacuum.CurrencyVacuumEnabled} (radius {s.LootVacuum.CurrencyVacuumRadius}), Map={s.MapVacuumFilters.MapVacuumEnabled} (radius {s.MapVacuumFilters.MapVacuumRadius}, minTier={s.MapVacuumFilters.MapVacuumMinTier}, normal={s.MapVacuumFilters.VacuumNormalMaps}/{s.MapVacuumFilters.VacuumCorruptedNormalMaps}, magic={s.MapVacuumFilters.VacuumMagicMaps}/{s.MapVacuumFilters.VacuumCorruptedMagicMaps}, rare={s.MapVacuumFilters.VacuumRareMaps}/{s.MapVacuumFilters.VacuumCorruptedRareMaps}, unique={s.MapVacuumFilters.VacuumUniqueMaps}/{s.MapVacuumFilters.VacuumCorruptedUniqueMaps}, nightmare={s.MapVacuumFilters.VacuumNightmareMaps}/{s.MapVacuumFilters.VacuumCorruptedNightmareMaps}, guardian={s.MapVacuumFilters.VacuumGuardianMaps}/{s.MapVacuumFilters.VacuumCorruptedGuardianMaps})");
             sb.AppendLine($"  LootVacuum.Essence={s.LootVacuum.EssenceVacuum}, Fragment={s.LootVacuum.FragmentVacuum}, Delve={s.LootVacuum.DelveVacuum}, Blight={s.LootVacuum.BlightVacuum}, Delirium={s.LootVacuum.DeliriumVacuum}, Breach={s.LootVacuum.BreachVacuum}, Ultimatum={s.LootVacuum.UltimatumVacuum}, DivinationCard={s.LootVacuum.DivinationCardVacuum}");
             sb.AppendLine($"  LootVacuum.ModdedCurrencyToExpandedStash={s.LootVacuum.ModdedCurrencyToExpandedStash}");
             sb.AppendLine($"  HeadhunterFilter: ShroudWalker={s.HeadhunterFilter.HhNoShroudWalker}, IcePrison={s.HeadhunterFilter.HhNoIcePrison}, TemporalBubble={s.HeadhunterFilter.HhNoTemporalBubble}, Echoist={s.HeadhunterFilter.HhNoEchoist}, ManaSiphoner={s.HeadhunterFilter.HhNoManaSiphoner}, MagmaBarrier={s.HeadhunterFilter.HhNoMagmaBarrier}, Trickster={s.HeadhunterFilter.HhNoTrickster}");
@@ -589,7 +645,7 @@ public sealed class ZenExileMod : IMod, IDisposable
                 sb.AppendLine($"  - {asm.GetName().Name} {asm.GetName().Version}");
             sb.AppendLine();
             sb.AppendLine("RUNTIME FILES (under the server root, resolved from context.Folder):");
-            sb.AppendLine($"  - {_debugLogPath}: reset on every area entry; area header, HH binding/strips, AutoOpen summary/activations, errors/skips only");
+            sb.AppendLine($"  - {_debugLogPath}: session log, cleared only on OnLoad; max 1000 lines (first 30 startup + last 970 events); area headers appended without clearing");
             sb.AppendLine($"  - {aiPath}: this file (rewritten at mod load)");
             sb.AppendLine();
             sb.AppendLine("TO REBUILD:");
@@ -619,6 +675,27 @@ public sealed class ZenExileMod : IMod, IDisposable
         {
             _mod.Log($"ZenExile settings save failed: {e.Message}");
         }
+    }
+
+    async Task<bool> OnSettingsSyncAsync(IClientChannel channel, ReadOnlyMemory<byte> payload)
+    {
+        return await ZenExileServerSync.HandleSyncAsync(
+            _mod,
+            channel,
+            payload,
+            Settings,
+            ApplyLiveSettings).ConfigureAwait(false);
+    }
+
+    SettingsModel ApplyLiveSettings(SettingsModel next)
+    {
+        lock (_settingsLock) { _settings = next; }
+        try { _mod.SaveSettings(next); }
+        catch (Exception e) when (e is ArgumentException or FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
+        {
+            _mod.Log($"ZenExile settings save failed: {e.Message}");
+        }
+        return next;
     }
 
     // ====================================================================================
@@ -691,9 +768,10 @@ public sealed class ZenExileMod : IMod, IDisposable
                 if (args.Length != 3 || !args[1].Name.Contains("StatMap", StringComparison.OrdinalIgnoreCase)) continue;
                 if (steps.GetValue(ActorScaleStepIndex) is not Delegate orig) continue;
 
-                var wrap = typeof(ZenExileMod).GetMethod(nameof(WrapScaleStep), BindingFlags.Static | BindingFlags.NonPublic)!
+                                var wrap = typeof(ZenExileMod).GetMethod(nameof(WrapScaleStep), BindingFlags.Static | BindingFlags.NonPublic)!
                     .MakeGenericMethod(args[0], args[1], args[2]);
-                steps.SetValue((Delegate)wrap.Invoke(null, new object[] { orig })!, ActorScaleStepIndex);
+                Func<bool> enabled = () => Settings().CharacterVisuals.FixedCharSize;
+                steps.SetValue((Delegate)wrap.Invoke(null, new object[] { orig, enabled })!, ActorScaleStepIndex);
                 _mod.Log("ZenExile FixedCharSize: wrapped Game.PlayerSteps[ActorScale] to zero final scale.");
                 return;
             }
@@ -705,13 +783,14 @@ public sealed class ZenExileMod : IMod, IDisposable
         }
     }
 
-    static Action<TPlayer, TStats, TOutputs> WrapScaleStep<TPlayer, TStats, TOutputs>(
-        Action<TPlayer, TStats, TOutputs> orig)
+        static Action<TPlayer, TStats, TOutputs> WrapScaleStep<TPlayer, TStats, TOutputs>(
+        Action<TPlayer, TStats, TOutputs> orig, Func<bool> enabled)
         where TPlayer : class where TStats : class where TOutputs : class
     {
         return (player, stats, outputs) =>
         {
             orig(player, stats, outputs);
+            if (!enabled()) return;
             if (stats is IDictionary<uint, int> map)
             {
                 map[Stat.BaseActorScalePlusPct] = 0;                       // 720  base_actor_scale_+%
@@ -765,14 +844,14 @@ public sealed class ZenExileMod : IMod, IDisposable
             LogMechanicBinding();
         }
 
-        int autoRadius = Math.Clamp((int)Math.Round(s.AutoOpen.AutoOpenRadius), 5, 200);
+        int autoRadius = Math.Clamp(s.AutoOpen.AutoOpenRadius, 5, 200);
 
         // --- Mechanic chests (Abyss trove, Blight, Legion, Expedition): 0.20 s tick, strictly before RunChestsOpened ---
         // Must run before the 0.85 s RunChestsOpened block: RunChestsOpened fans out to GameEvents.ChestsOpened,
         // whose native AbyssEncounter.OpenNear lacks the 0x1bd click packet and would leave the trove's stub on clients.
-        if (s.AutoOpen.AutoOpenEnabled && now - state.AutoOpenActionNext >= 0.20)
+        if (s.AutoOpen.AutoOpenEnabled && now - state.AutoOpenActionNext >= 0.12)
         {
-            state.AutoOpenActionNext = now + 0.20;
+            state.AutoOpenActionNext = now + 0.12;
             try { await ProcessMechanicChestsAutoOpen(player, state, autoRadius, now); }
             catch (Exception e)
             {
@@ -788,9 +867,9 @@ public sealed class ZenExileMod : IMod, IDisposable
         }
 
         // --- Native chests/breakables: 0.85 s tick (full blacklist preserved; doors now run on the 0.20 s tick above) ---
-        if (s.AutoOpen.AutoOpenEnabled && now - state.ChestsOpenNext >= 0.85)
+        if (s.AutoOpen.AutoOpenEnabled && now - state.ChestsOpenNext >= 0.15)
         {
-            state.ChestsOpenNext = now + 0.85;
+            state.ChestsOpenNext = now + 0.15;
             try
             {
                 var at = player.Walk.Position(now);
@@ -806,9 +885,9 @@ public sealed class ZenExileMod : IMod, IDisposable
         }
 
         // --- Strongboxes: native MapStrongboxes.OpenNear, 0.20 s tick, only if an unopened box is in radius ---
-        if (s.AutoOpen.AutoOpenStrongboxes && now - state.StrongboxActionNext >= 0.20)
+        if (s.AutoOpen.AutoOpenStrongboxes && now - state.StrongboxActionNext >= 0.12)
         {
-            state.StrongboxActionNext = now + 0.20;
+            state.StrongboxActionNext = now + 0.12;
             try { await ProcessStrongboxesTick(player, state, autoRadius, now); }
             catch (Exception e)
             {
@@ -1112,7 +1191,7 @@ public sealed class ZenExileMod : IMod, IDisposable
     // Proximity-based Auto-Open (doors, chests, strongboxes, essences)
     // ====================================================================================
 
-    const double AutoOpenRefreshEvery = 0.75;
+    const double AutoOpenRefreshEvery = 0.12;
 
     Task OnAreaGeneratedCacheObjects(Player player)
     {
@@ -1158,15 +1237,6 @@ public sealed class ZenExileMod : IMod, IDisposable
             var instance = player.Instance;
             if (instance == null) return;
 
-            // Collect all candidate objects from the server's per-area collections
-            var candidates = new List<AutoOpenCandidate>();
-
-            CollectAreaObjects(_chestsStore, instance, "Chests", "chest", candidates);
-            CollectAreaObjects(_doorsStore, instance, "Doors", "door", candidates);
-            CollectAreaObjects(_strongboxesStore, instance, "Boxes", "strongbox", candidates);
-            CollectAreaObjects(_essencesStore, instance, "Monoliths", "essence", candidates);
-            CollectEntityDoorCandidates(player, candidates);
-
             var areaId = player.Layout?.Id ?? "";
             if (state.AutoOpenAreaId != areaId)
             {
@@ -1176,6 +1246,19 @@ public sealed class ZenExileMod : IMod, IDisposable
                 state.AutoOpenInFlight.Clear();
                 state.AutoOpenLogged = false;
             }
+
+            // Collect all candidate objects from the server's per-area collections.
+            // Early distance culling and OpenedObjects caching avoid component reads for far/opened objects.
+            var candidates = new List<AutoOpenCandidate>();
+            var pos = player.Walk.Position(Game.AreaTime(player));
+            int radius = Math.Clamp(Settings().AutoOpen.AutoOpenRadius, 5, 200);
+            int radiusSq = radius * radius;
+
+            CollectAreaObjects(_chestsStore, instance, "Chests", "chest", candidates, pos.X, pos.Y, radiusSq, state.OpenedObjects);
+            CollectAreaObjects(_doorsStore, instance, "Doors", "door", candidates, pos.X, pos.Y, radiusSq, state.OpenedObjects);
+            CollectAreaObjects(_strongboxesStore, instance, "Boxes", "strongbox", candidates, pos.X, pos.Y, radiusSq, state.OpenedObjects);
+            CollectAreaObjects(_essencesStore, instance, "Monoliths", "essence", candidates, pos.X, pos.Y, radiusSq, state.OpenedObjects);
+            CollectEntityDoorCandidates(player, candidates, pos.X, pos.Y, radiusSq, state.OpenedObjects);
 
             state.AutoOpenCandidates.Clear();
             state.AutoOpenCandidates.AddRange(candidates);
@@ -2013,6 +2096,7 @@ public sealed class ZenExileMod : IMod, IDisposable
     {
         if (_disposed || player.Closed || player.LeavingArea) return;
         ResolveMechanicAutoOpen();
+        ResolveExtendedAutoOpen();
         LogMechanicBinding();
         await ProcessAbyssTroveAutoOpen(player, state, radius, now);
         if (_disposed || player.Closed || player.LeavingArea) return;
@@ -2021,6 +2105,14 @@ public sealed class ZenExileMod : IMod, IDisposable
         await ProcessLegionBoxesAutoOpen(player, state, radius, Game.AreaTime(player));
         if (_disposed || player.Closed || player.LeavingArea) return;
         await ProcessExpeditionChestsAutoOpen(player, state, radius, Game.AreaTime(player));
+        if (_disposed || player.Closed || player.LeavingArea) return;
+        await ProcessHeistCachesAutoOpen(player, state, radius, Game.AreaTime(player));
+        if (_disposed || player.Closed || player.LeavingArea) return;
+        await ProcessMirageCachesAutoOpen(player, state, radius, Game.AreaTime(player));
+        if (_disposed || player.Closed || player.LeavingArea) return;
+        await ProcessSettlersShipmentsAutoOpen(player, state, radius, Game.AreaTime(player));
+        if (_disposed || player.Closed || player.LeavingArea) return;
+        await ProcessBreachCoffersAutoOpen(player, state, radius, Game.AreaTime(player));
     }
 
     async Task SendAbyssChestClick(Player player, uint chestId, byte[] click, string log)
@@ -2774,6 +2866,425 @@ public sealed class ZenExileMod : IMod, IDisposable
         }
     }
 
+    void ResolveExtendedAutoOpen()
+    {
+        bool complete = _heistType is not null && _heistEncounter is not null && _heistForMethod is not null && _heistOpenMethod is not null
+            && _mirageRealmType is not null && _mirageCachesType is not null && _mirageStatesField is not null
+            && _mirageStatesTryGetMethod is not null && _mirageOpenMethod is not null && _mirageSaveMethod is not null
+            && _settlersOreType is not null && _settlersEncounter is not null && _settlersOfMethod is not null && _settlersOpenLostShipmentMethod is not null
+            && _breachType is not null && _breachTablesType is not null && _breachEncounter is not null
+            && _breachOfMethod is not null && _breachAtlasMethod is not null && _breachAreaLevelMethod is not null
+            && _breachShowChestMethod is not null && _breachDropRewardsMethod is not null && _breachSetObjectTransitionMethod is not null;
+        long nowMs = Environment.TickCount64;
+        if (_extendedAutoOpenResolved && (complete || nowMs < _extendedBindRetryAt)) return;
+        _extendedAutoOpenResolved = true;
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        try
+        {
+            if (_heistType is null)
+                _heistType = FindLoadedType("GameServer.Modules.HeistCache.HeistCacheEncounter")
+                    ?? FindTypeInModuleAssembly("heistcache", "GameServer.Modules.HeistCache.HeistCacheEncounter")
+                    ?? FindTypeInModuleAssembly("heist", "GameServer.Modules.HeistCache.HeistCacheEncounter")
+                    ?? FindLoadedTypeBySimpleName("HeistCacheEncounter");
+            if (_heistType is not null)
+            {
+                _heistForMethod ??= _heistType.GetMethods(flags).FirstOrDefault(m => m.Name == "For" && !m.IsStatic
+                    && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(Player));
+                _heistOpenMethod ??= _heistType.GetMethods(flags).FirstOrDefault(m => m.Name == "Open" && !m.IsStatic
+                    && m.GetParameters().Length == 3 && m.GetParameters()[0].ParameterType == typeof(Player));
+                _heistEncounter ??= FindInstanceInGameEvents(_heistType) ?? FindStaticInstance(_heistType);
+            }
+
+            if (_mirageRealmType is null)
+                _mirageRealmType = FindLoadedType("LocalExile.Mods.Mirage.MirageRealm")
+                    ?? FindTypeInModuleAssembly("mirage", "LocalExile.Mods.Mirage.MirageRealm")
+                    ?? FindLoadedTypeBySimpleName("MirageRealm");
+            if (_mirageCachesType is null)
+                _mirageCachesType = FindLoadedType("LocalExile.Mods.Mirage.MirageCaches")
+                    ?? FindTypeInModuleAssembly("mirage", "LocalExile.Mods.Mirage.MirageCaches")
+                    ?? FindLoadedTypeBySimpleName("MirageCaches");
+            if (_mirageRealmType is not null)
+            {
+                _mirageStatesField ??= _mirageRealmType.GetField("States", flags);
+                if (_mirageStatesTryGetMethod is null && _mirageStatesField is not null)
+                    _mirageStatesTryGetMethod = _mirageStatesField.FieldType
+                        .GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                        .FirstOrDefault(m => m.Name == "TryGetValue" && m.GetParameters().Length == 2 && m.GetParameters()[1].ParameterType.IsByRef);
+                _mirageSaveMethod ??= _mirageRealmType.GetMethods(flags).FirstOrDefault(m => m.Name == "Save" && m.IsStatic
+                    && m.GetParameters().Length == 2 && m.GetParameters()[0].ParameterType.Name == "InstanceState");
+            }
+            if (_mirageCachesType is not null)
+                _mirageOpenMethod ??= _mirageCachesType.GetMethods(flags).FirstOrDefault(m => m.Name == "Open" && m.IsStatic
+                    && m.GetParameters().Length == 5 && m.GetParameters()[0].ParameterType == typeof(Player));
+
+            if (_settlersOreType is null)
+                _settlersOreType = FindLoadedType("GameServer.Modules.Settlers.MapOres.MapOreEncounter")
+                    ?? FindTypeInModuleAssembly("settlers", "GameServer.Modules.Settlers.MapOres.MapOreEncounter")
+                    ?? FindLoadedTypeBySimpleName("MapOreEncounter");
+            if (_settlersOreType is not null)
+            {
+                _settlersOfMethod ??= _settlersOreType.GetMethods(flags).FirstOrDefault(m => m.Name == "Of" && !m.IsStatic
+                    && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(Player));
+                _settlersDropLootMethod ??= _settlersOreType.GetMethods(flags).FirstOrDefault(m => m.Name == "DropLostShipmentLoot" && m.IsStatic
+                    && m.GetParameters().Length == 3 && m.GetParameters()[0].ParameterType == typeof(Player));
+                _settlersOpenLostShipmentMethod ??= _settlersOreType.GetMethods(flags).FirstOrDefault(m => m.Name == "OpenLostShipment" && !m.IsStatic
+                    && m.GetParameters().Length == 3 && m.GetParameters()[0].ParameterType == typeof(Player));
+                _settlersEncounter ??= FindInstanceInGameEvents(_settlersOreType) ?? FindStaticInstance(_settlersOreType);
+            }
+
+            if (_breachType is null)
+                _breachType = FindLoadedType("GameServer.Modules.Breach.BreachEncounter")
+                    ?? FindTypeInModuleAssembly("breach", "GameServer.Modules.Breach.BreachEncounter")
+                    ?? FindLoadedTypeBySimpleName("BreachEncounter");
+            if (_breachTablesType is null)
+                _breachTablesType = FindLoadedType("GameServer.Modules.Breach.BreachTables")
+                    ?? FindTypeInModuleAssembly("breach", "GameServer.Modules.Breach.BreachTables")
+                    ?? FindLoadedTypeBySimpleName("BreachTables");
+            if (_breachType is not null)
+            {
+                _breachOfMethod ??= _breachType.GetMethods(flags).FirstOrDefault(m => m.Name == "Of" && !m.IsStatic
+                    && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType.Name == "InstanceState");
+                _breachAtlasMethod ??= _breachType.GetMethods(flags).FirstOrDefault(m => m.Name == "AtlasOf" && m.IsStatic
+                    && m.GetParameters().Length == 2 && m.GetParameters()[0].ParameterType == typeof(Player));
+                _breachSaveMethod ??= _breachType.GetMethods(flags).FirstOrDefault(m => m.Name == "Save" && !m.IsStatic
+                    && m.GetParameters().Length == 2 && m.GetParameters()[0].ParameterType.Name == "InstanceState");
+                _breachEncounter ??= FindInstanceInGameEvents(_breachType) ?? FindStaticInstance(_breachType);
+                if (_breachRngMethod is null)
+                {
+                    foreach (var t in new[] { _breachType, _breachTablesType })
+                    {
+                        if (t is null) continue;
+                        _breachRngMethod = t.GetMethods(flags).FirstOrDefault(m => m.Name == "AreaRng" && m.IsStatic
+                            && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(Player));
+                        if (_breachRngMethod is not null) break;
+                    }
+                    if (_breachRngMethod is null)
+                    {
+                        try
+                        {
+                            foreach (var t in _breachType.Assembly.GetTypes())
+                            {
+                                _breachRngMethod = t.GetMethods(flags).FirstOrDefault(m => m.Name == "AreaRng" && m.IsStatic
+                                    && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(Player));
+                                if (_breachRngMethod is not null) break;
+                            }
+                        }
+                        catch { }
+                    }
+                }
+            }
+            if (_breachTablesType is not null)
+            {
+                _breachAreaLevelMethod ??= _breachTablesType.GetMethods(flags).FirstOrDefault(m => m.Name == "AreaLevel" && m.IsStatic
+                    && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(Player));
+                _breachShowChestMethod ??= _breachTablesType.GetMethods(flags).FirstOrDefault(m => m.Name == "ShowChestOpened" && m.IsStatic
+                    && m.GetParameters().Length == 6 && m.GetParameters()[0].ParameterType == typeof(Player));
+                _breachDropRewardsMethod ??= _breachTablesType.GetMethods(flags).FirstOrDefault(m => m.Name == "DropBreachChestRewards" && m.IsStatic
+                    && m.GetParameters().Length == 8 && m.GetParameters()[0].ParameterType == typeof(Player));
+                _breachSetObjectTransitionMethod ??= _breachTablesType.GetMethods(flags).FirstOrDefault(m => m.Name == "SetObjectTransition" && m.IsStatic
+                    && m.GetParameters().Length == 4 && m.GetParameters()[0].ParameterType == typeof(Player));
+            }
+        }
+        catch { }
+        if (!complete)
+        {
+            bool nowComplete = _heistType is not null && _heistEncounter is not null && _heistForMethod is not null && _heistOpenMethod is not null
+                && _mirageRealmType is not null && _mirageCachesType is not null && _mirageStatesField is not null
+                && _mirageStatesTryGetMethod is not null && _mirageOpenMethod is not null && _mirageSaveMethod is not null
+                && _settlersOreType is not null && _settlersEncounter is not null && _settlersOfMethod is not null && _settlersOpenLostShipmentMethod is not null
+                && _breachType is not null && _breachTablesType is not null && _breachEncounter is not null
+                && _breachOfMethod is not null && _breachAtlasMethod is not null && _breachAreaLevelMethod is not null
+                && _breachShowChestMethod is not null && _breachDropRewardsMethod is not null && _breachSetObjectTransitionMethod is not null;
+            if (!nowComplete) _extendedBindRetryAt = nowMs + 1000;
+        }
+    }
+
+    async Task ProcessHeistCachesAutoOpen(Player player, PlayerState state, int radius, double now)
+    {
+        if (_heistEncounter is null || _heistForMethod is null || _heistOpenMethod is null) return;
+        object? heistState;
+        try { heistState = _heistForMethod.Invoke(_heistEncounter, new object?[] { player }); }
+        catch { return; }
+        if (heistState is null || GetMemberValue(heistState, "Boxes") is not IEnumerable boxes) return;
+        var at = player.Walk.Position(now);
+        double r2 = (double)radius * radius;
+        var targets = new List<(object Box, uint Id, int X, int Y, double Dist)>();
+        try
+        {
+            foreach (var box in boxes)
+            {
+                if (box is null || GetMemberValue(box, "Stage") as string != "closed") continue;
+                uint id = GetUIntMember(box, "Id");
+                if (id == 0 || state.OpenedObjects.Contains(id) || state.AutoOpenInFlight.Contains(id)) continue;
+                object? cell = GetMemberValue(box, "Cell");
+                int x = GetIntMember(cell, "Item1"), y = GetIntMember(cell, "Item2");
+                double dx = x - at.X, dy = y - at.Y, dist = dx * dx + dy * dy;
+                if (dist <= r2) targets.Add((box, id, x, y, dist));
+            }
+        }
+        catch { return; }
+        if (targets.Count == 0) return;
+        targets.Sort((a, b) => a.Dist.CompareTo(b.Dist));
+        foreach (var target in targets)
+        {
+            if (_disposed || player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
+            if (state.OpenedObjects.Contains(target.Id) || state.AutoOpenInFlight.Contains(target.Id)) continue;
+            if (state.AutoOpenRetryAt.TryGetValue(target.Id, out double nextAt) && now < nextAt) continue;
+            if (!state.AutoOpenInFlight.Add(target.Id)) continue;
+            state.AutoOpenRetryAt[target.Id] = now + 1.0;
+            var before = SnapshotGroundItemIds(player, target.X, target.Y, 30);
+            bool opened = false;
+            try
+            {
+                opened = await TryInvokeMechanicTask(_heistOpenMethod, "HeistCacheEncounter.Open", _heistEncounter, player, target.Box, heistState);
+            }
+            catch (Exception e) { DebugLog(FormatAutoOpenFailed("Heist Smuggler's Cache", target.Id, target.X, target.Y, e.GetBaseException().Message)); }
+            finally { state.AutoOpenInFlight.Remove(target.Id); }
+            if (opened)
+            {
+                state.OpenedObjects.Add(target.Id);
+                var items = CollectNewGroundItems(player, target.X, target.Y, 30, before);
+                DebugLog(FormatAutoOpenOpened("Heist Smuggler's Cache", target.Id, target.X, target.Y, items, player));
+            }
+        }
+    }
+
+    async Task ProcessMirageCachesAutoOpen(Player player, PlayerState state, int radius, double now)
+    {
+        if (_mirageRealmType is null || _mirageStatesField is null || _mirageStatesTryGetMethod is null
+            || _mirageOpenMethod is null || _mirageSaveMethod is null) return;
+        object? mirageState;
+        try
+        {
+            object? table = _mirageStatesField.GetValue(null);
+            if (table is null) return;
+            object?[] args = [player.Instance, null];
+            if (_mirageStatesTryGetMethod.Invoke(table, args) is not true) return;
+            mirageState = args[1];
+        }
+        catch { return; }
+        if (mirageState is null || GetMemberValue(mirageState, "Caches") is not IEnumerable caches) return;
+        var at = player.Walk.Position(now);
+        double r2 = (double)radius * radius;
+        var targets = new List<(object Cache, object Obj, string Kind, int Tier, uint Id, int X, int Y, double Dist)>();
+        try
+        {
+            lock (caches)
+            {
+                foreach (var cache in caches)
+                {
+                    if (cache is null || GetBoolMember(cache, "Opened")) continue;
+                    object? obj = GetMemberValue(cache, "Object");
+                    if (obj is null || GetBoolMember(obj, "Opened") || GetBoolMember(obj, "Removed")) continue;
+                    uint id = GetUIntMember(obj, "Id");
+                    if (id == 0 || state.OpenedObjects.Contains(id) || state.AutoOpenInFlight.Contains(id)) continue;
+                    int x = GetIntMember(obj, "X"), y = GetIntMember(obj, "Y");
+                    double dx = x - at.X, dy = y - at.Y, dist = dx * dx + dy * dy;
+                    if (dist > r2) continue;
+                    string kind = GetMemberValue(cache, "Kind") as string ?? "Currency";
+                    int tier = Math.Clamp(GetIntMember(cache, "Tier"), 1, 3);
+                    targets.Add((cache, obj, kind, tier, id, x, y, dist));
+                }
+            }
+        }
+        catch { return; }
+        if (targets.Count == 0) return;
+        targets.Sort((a, b) => a.Dist.CompareTo(b.Dist));
+        foreach (var target in targets)
+        {
+            if (_disposed || player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
+            if (state.OpenedObjects.Contains(target.Id) || state.AutoOpenInFlight.Contains(target.Id)) continue;
+            if (state.AutoOpenRetryAt.TryGetValue(target.Id, out double nextAt) && now < nextAt) continue;
+            if (!state.AutoOpenInFlight.Add(target.Id)) continue;
+            state.AutoOpenRetryAt[target.Id] = now + 1.0;
+            var before = SnapshotGroundItemIds(player, target.X, target.Y, 30);
+            bool opened = false;
+            try
+            {
+                object cache = target.Cache;
+                object? cacheState = mirageState;
+                Action onOpened = () =>
+                {
+                    SetMemberValue(cache, "Opened", true);
+                    try
+                    {
+                        if (_mirageSaveMethod is not null && cacheState is not null)
+                            _mirageSaveMethod.Invoke(null, CoerceArgs(_mirageSaveMethod, [player.Instance, cacheState]));
+                    }
+                    catch (Exception e) { DebugLog($"[AutoOpen] Mirage cache persist error: {e.GetBaseException().Message}"); }
+                };
+                opened = await TryInvokeMechanicTask(_mirageOpenMethod, "MirageCaches.Open", null,
+                    player, target.Obj, target.Kind, target.Tier, onOpened);
+            }
+            catch (Exception e) { DebugLog(FormatAutoOpenFailed("Mirage Djinn's Cache", target.Id, target.X, target.Y, e.GetBaseException().Message)); }
+            finally { state.AutoOpenInFlight.Remove(target.Id); }
+            if (opened)
+            {
+                state.OpenedObjects.Add(target.Id);
+                // 0x01bd opens the model; Transitionable=2 fades the stale nameplate/closed stub without 0x02bd entity removal.
+                int transitionIndex = ComponentIndex(target.Obj, "Transitionable");
+                if (transitionIndex >= 0)
+                {
+                    try
+                    {
+                        await Game.SendWorldRecord(player, target.Id, InstanceEntities.TransitionableUpdate(target.Id, (byte)transitionIndex, 2),
+                            $"0x02bc Mirage cache 0x{target.Id:x} Transitionable=2");
+                    }
+                    catch (Exception e) { DebugLog($"[AutoOpen] Mirage cache transition error: {e.GetBaseException().Message}"); }
+                }
+                var items = CollectNewGroundItems(player, target.X, target.Y, 30, before);
+                DebugLog(FormatAutoOpenOpened("Mirage Djinn's Cache", target.Id, target.X, target.Y, items, player));
+            }
+        }
+    }
+
+    async Task ProcessSettlersShipmentsAutoOpen(Player player, PlayerState state, int radius, double now)
+    {
+        if (_settlersEncounter is null || _settlersOfMethod is null || _settlersOpenLostShipmentMethod is null) return;
+        object? oreState;
+        try { oreState = _settlersOfMethod.Invoke(_settlersEncounter, new object?[] { player }); }
+        catch { return; }
+        if (oreState is null || GetMemberValue(oreState, "Nodes") is not IEnumerable nodes) return;
+        var at = player.Walk.Position(now);
+        double r2 = (double)radius * radius;
+        var targets = new List<(object Node, uint Id, int X, int Y, double Dist)>();
+        try
+        {
+            foreach (var node in nodes)
+            {
+                if (node is null || GetIntMember(node, "Kind") != 6 || GetIntMember(node, "Stage") != 0) continue; // LostShipment, Ready
+                uint id = GetUIntMember(node, "PrimaryId");
+                if (id == 0 || state.OpenedObjects.Contains(id) || state.AutoOpenInFlight.Contains(id)) continue;
+                int x = GetIntMember(node, "X"), y = GetIntMember(node, "Y");
+                double dx = x - at.X, dy = y - at.Y, dist = dx * dx + dy * dy;
+                if (dist <= r2) targets.Add((node, id, x, y, dist));
+            }
+        }
+        catch { return; }
+        if (targets.Count == 0) return;
+        targets.Sort((a, b) => a.Dist.CompareTo(b.Dist));
+        foreach (var target in targets)
+        {
+            if (_disposed || player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
+            if (state.OpenedObjects.Contains(target.Id) || state.AutoOpenInFlight.Contains(target.Id)) continue;
+            if (state.AutoOpenRetryAt.TryGetValue(target.Id, out double nextAt) && now < nextAt) continue;
+            if (!state.AutoOpenInFlight.Add(target.Id)) continue;
+            state.AutoOpenRetryAt[target.Id] = now + 1.0;
+            var before = SnapshotGroundItemIds(player, target.X, target.Y, 40);
+            try
+            {
+                // Native OpenLostShipment: Stage=Claimed, replaces the closed chest with a fresh Opened=true
+                // object (new PrimaryId), drops loot and plays the native open clip, so no closed stub remains.
+                await InvokeMechanicTask(_settlersOpenLostShipmentMethod, "MapOreEncounter.OpenLostShipment",
+                    _settlersEncounter, player, oreState, target.Node);
+                if (GetIntMember(target.Node, "Stage") != 0)
+                {
+                    state.OpenedObjects.Add(target.Id);
+                    var items = CollectNewGroundItems(player, target.X, target.Y, 40, before);
+                    DebugLog(FormatAutoOpenOpened("Settlers Lost Shipment", target.Id, target.X, target.Y, items, player));
+                }
+            }
+            catch (Exception e) { DebugLog(FormatAutoOpenFailed("Settlers Lost Shipment", target.Id, target.X, target.Y, e.GetBaseException().Message)); }
+            finally { state.AutoOpenInFlight.Remove(target.Id); }
+        }
+    }
+
+    async Task ProcessBreachCoffersAutoOpen(Player player, PlayerState state, int radius, double now)
+    {
+        if (_breachEncounter is null || _breachOfMethod is null || _breachAtlasMethod is null
+            || _breachAreaLevelMethod is null || _breachShowChestMethod is null || _breachDropRewardsMethod is null) return;
+        object? encounter;
+        try { encounter = _breachOfMethod.Invoke(_breachEncounter, new object?[] { player.Instance }); }
+        catch { return; }
+        if (encounter is null || GetMemberValue(encounter, "Gate") is not SemaphoreSlim gate) return;
+        var at = player.Walk.Position(now);
+        double r2 = (double)radius * radius;
+        var targets = new List<(object Chest, uint Id, int X, int Y, float Rot, string Model, bool IsLarge, double Dist)>();
+        await gate.WaitAsync();
+        try
+        {
+            if (_disposed || player.Closed || player.LeavingArea) return;
+            if (GetMemberValue(encounter, "Breaches") is not IEnumerable breaches) return;
+            foreach (var breach in breaches)
+            {
+                if (breach is null || GetMemberValue(breach, "Chests") is not IEnumerable chests) continue;
+                foreach (var chest in chests)
+                {
+                    if (chest is null || !GetBoolMember(chest, "Created") || GetBoolMember(chest, "Opened")) continue;
+                    uint id = GetUIntMember(chest, "Id");
+                    if (id == 0 || state.OpenedObjects.Contains(id) || state.AutoOpenInFlight.Contains(id)) continue;
+                    int x = GetIntMember(chest, "X"), y = GetIntMember(chest, "Y");
+                    double dx = x - at.X, dy = y - at.Y, dist = dx * dx + dy * dy;
+                    if (dist > r2) continue;
+                    float rot = Convert.ToSingle(GetMemberValue(chest, "Rotation") ?? 0f, CultureInfo.InvariantCulture);
+                    string model = GetMemberValue(chest, "Model") as string ?? "Metadata/Chests/Breach/BreachBoxChest01";
+                    targets.Add((chest, id, x, y, rot, model, GetBoolMember(chest, "IsLarge"), dist));
+                }
+            }
+        }
+        catch { return; }
+        finally { gate.Release(); }
+        if (targets.Count == 0) return;
+        targets.Sort((a, b) => a.Dist.CompareTo(b.Dist));
+        foreach (var target in targets)
+        {
+            if (_disposed || player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
+            if (state.OpenedObjects.Contains(target.Id) || state.AutoOpenInFlight.Contains(target.Id)) continue;
+            if (state.AutoOpenRetryAt.TryGetValue(target.Id, out double nextAt) && now < nextAt) continue;
+            if (!state.AutoOpenInFlight.Add(target.Id)) continue;
+            state.AutoOpenRetryAt[target.Id] = now + 1.0;
+            var before = SnapshotGroundItemIds(player, target.X, target.Y, 30);
+            bool committed = false;
+            await gate.WaitAsync();
+            try
+            {
+                if (_disposed || player.Closed || player.LeavingArea || player.PlayerLife == 0) continue;
+                object chest = target.Chest;
+                if (!GetBoolMember(chest, "Created") || GetBoolMember(chest, "Opened")) continue;
+                if (GetUIntMember(chest, "Id") != target.Id) continue;
+                object? atlas = _breachAtlasMethod.Invoke(null, new object?[] { player, encounter });
+                object? rng = _breachRngMethod?.Invoke(null, new object?[] { player })
+                    ?? new Random(HashCode.Combine(player.Seed, target.Id, 0x42726561));
+                object? levelObj = _breachAreaLevelMethod.Invoke(null, new object?[] { player });
+                if (atlas is null || levelObj is null) continue;
+                int level = Convert.ToInt32(levelObj, CultureInfo.InvariantCulture);
+                if (!SetMemberValue(chest, "Opened", true)) continue;
+                committed = true;
+                bool shown = await TryInvokeMechanicTask(_breachShowChestMethod, "BreachTables.ShowChestOpened", null,
+                    player, target.Id, target.X, target.Y, target.Rot, target.Model);
+                if (!shown)
+                {
+                    SetMemberValue(chest, "Opened", false);
+                    committed = false;
+                    DebugLog(FormatAutoOpenFailed("Breach Grasping Coffer", target.Id, target.X, target.Y, "ShowChestOpened failed"));
+                    continue;
+                }
+                if (_breachSetObjectTransitionMethod is not null)
+                    await TryInvokeMechanicTask(_breachSetObjectTransitionMethod, "BreachTables.SetObjectTransition", null,
+                        player, target.Id, "Metadata/Chests/Breach/BrequelChestBase", (byte)2);
+                state.OpenedObjects.Add(target.Id);
+                await InvokeMechanicTask(_breachDropRewardsMethod, "BreachTables.DropBreachChestRewards", null,
+                    player, (target.X, target.Y), level, atlas, rng, 0, target.IsLarge, false);
+                var items = CollectNewGroundItems(player, target.X, target.Y, 30, before);
+                DebugLog(FormatAutoOpenOpened("Breach Grasping Coffer", target.Id, target.X, target.Y, items, player));
+            }
+            catch (Exception e)
+            {
+                DebugLog(FormatAutoOpenFailed("Breach Grasping Coffer", target.Id, target.X, target.Y, e.GetBaseException().Message));
+            }
+            finally
+            {
+                if (committed && _breachSaveMethod is not null)
+                {
+                    try { _breachSaveMethod.Invoke(_breachEncounter, CoerceArgs(_breachSaveMethod, [player.Instance, encounter])); }
+                    catch (Exception e) { DebugLog($"[AutoOpen] Breach persist error: {e.GetBaseException().Message}"); }
+                }
+                state.AutoOpenInFlight.Remove(target.Id);
+                gate.Release();
+            }
+        }
+    }
+
     static string FormatAutoOpenFailed(string mechanic, uint id, int x, int y, string reason)
     {
         string clean = (reason ?? "unknown error").Replace('\r', ' ').Replace('\n', ' ');
@@ -3306,7 +3817,7 @@ public sealed class ZenExileMod : IMod, IDisposable
     /// <summary>Reads the per-area object lists (Chests/Doors/Boxes/Monoliths) from the
     /// server's Store accessors, without SnapshotCreates() and without parsing creation packets.</summary>
     static void CollectAreaObjects(StoreRef? store, object instance, string listName, string category,
-        List<AutoOpenCandidate> candidates)
+        List<AutoOpenCandidate> candidates, int px, int py, int radiusSq, HashSet<uint> opened)
     {
         if (store is null) return;
         object? area = null;
@@ -3320,8 +3831,11 @@ public sealed class ZenExileMod : IMod, IDisposable
             {
                 if (obj is null) continue;
                 uint id = Convert.ToUInt32(GetMemberValue(obj, "Id") ?? 0u);
+                if (id == 0 || opened.Contains(id)) continue;
                 int x = Convert.ToInt32(GetMemberValue(obj, "X") ?? 0);
                 int y = Convert.ToInt32(GetMemberValue(obj, "Y") ?? 0);
+                int dx = x - px, dy = y - py;
+                if (dx * dx + dy * dy > radiusSq) continue;
                 string name = category switch { "chest" or "door" or "strongbox" => "Type", _ => "Variety" };
                 string meta = GetMemberValue(obj, name) as string ?? "";
                 if (id == 0) continue;
@@ -3504,7 +4018,7 @@ public sealed class ZenExileMod : IMod, IDisposable
         catch { }
     }
 
-    static void CollectEntityDoorCandidates(Player player, List<AutoOpenCandidate> candidates)
+    static void CollectEntityDoorCandidates(Player player, List<AutoOpenCandidate> candidates, int px, int py, int radiusSq, HashSet<uint> opened)
     {
         try
         {
@@ -3513,6 +4027,7 @@ public sealed class ZenExileMod : IMod, IDisposable
                 || areaId.Contains("Incursion", StringComparison.OrdinalIgnoreCase)) return;
             var seen = new HashSet<uint>();
             foreach (var c in candidates) seen.Add(c.Id);
+            foreach (var openedId in opened) seen.Add(openedId);
             void Add(uint id, string type, int x, int y, string kind, IReadOnlyList<string>? components, object? source)
             {
                 if (id == 0 || seen.Contains(id) || !IsAutoOpenEntityDoorType(type, components)) return;
@@ -3529,10 +4044,13 @@ public sealed class ZenExileMod : IMod, IDisposable
                     foreach (var kv in player.TrialObjects)
                     {
                         object o = kv.Value;
+                        int tx = GetIntMember(o, "X"), ty = GetIntMember(o, "Y");
+                        int dx = tx - px, dy = ty - py;
+                        if (dx * dx + dy * dy > radiusSq) continue;
                         string type = GetMemberValue(o, "Type") as string ?? "";
                         if (!IsAllowedTrialEntityDoorType(type)) continue;
                         var info = QuestObjectTypes.Find(type);
-                        Add(kv.Key, type, GetIntMember(o, "X"), GetIntMember(o, "Y"), "trial", info?.Components, o);
+                        Add(kv.Key, type, tx, ty, "trial", info?.Components, o);
                     }
                 }
             }
@@ -3548,6 +4066,8 @@ public sealed class ZenExileMod : IMod, IDisposable
                         Quests.ObjectRule rule = kv.Value.Rule;
                         var info = kv.Value.Info;
                         var at = kv.Value.At;
+                        int dx = at.X - px, dy = at.Y - py;
+                        if (dx * dx + dy * dy > radiusSq) continue;
                         if (!IsAutoOpenEntityDoorType(rule.ObjectType, info.Components)) continue;
                         if (!rule.OpensOnUse) continue;
                         string? flag = rule.TransitionedBy;
@@ -3574,6 +4094,8 @@ public sealed class ZenExileMod : IMod, IDisposable
                             || type.Contains("/Belly/", StringComparison.OrdinalIgnoreCase)) continue;
                         var pos = player.Area.Objects.StaticPosition(id, _positionedTypeHashes);
                         if (pos is null) continue;
+                        int dx = pos.Value.X - px, dy = pos.Value.Y - py;
+                        if (dx * dx + dy * dy > radiusSq) continue;
                         if (!player.Area.Entities.Exists(new EntityId(id))) continue;
                         var info = QuestObjectTypes.Find(type);
                         Add(id, type, pos.Value.X, pos.Value.Y, "area", info?.Components, null);
@@ -3827,11 +4349,81 @@ public sealed class ZenExileMod : IMod, IDisposable
         if (stash is null) return;
 
         double currencyRadius = Math.Clamp(s.LootVacuum.CurrencyVacuumRadius, 5, 200);
-        double mapRadius = Math.Clamp(s.LootVacuum.MapVacuumRadius, 5, 200);
+        double mapRadius = Math.Clamp(s.MapVacuumFilters.MapVacuumRadius, 5, 200);
         double radius = Math.Max(currencyRadius, mapRadius);
 
         var nearby = ground.Within(pos.X, pos.Y, radius, _ => true);
         var targets = new List<(uint Id, WorldItemObject Lying, ItemCatalog.BaseType Type, string? Category)>();
+        double nowArea = Game.AreaTime(player);
+        string currentItemKey = "";
+        string ItemIdentity(Item item, ItemCatalog.BaseType type)
+        {
+            string? metadata = null;
+            try
+            {
+                var itemType = item.GetType();
+                const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+                metadata = itemType.GetProperty("Metadata", flags)?.GetValue(item) as string;
+                if (string.IsNullOrWhiteSpace(metadata))
+                    metadata = itemType.GetProperty("Id", flags)?.GetValue(item)?.ToString();
+            }
+            catch { }
+            if (string.IsNullOrWhiteSpace(metadata)) metadata = type.Id;
+            if (string.IsNullOrWhiteSpace(metadata)) metadata = type.Name;
+            if (string.IsNullOrWhiteSpace(metadata)) metadata = item.TypeHash.ToString("x8", CultureInfo.InvariantCulture);
+            return metadata!;
+        }
+        // 15 s overflow cache is keyed by the concrete item (Metadata / Id), never by the whole category.
+        string FullKey(string? cat) => $"cat:{cat ?? "general"}:{currentItemKey}";
+        string KeyFor(string key) =>
+            key.StartsWith("cat:", StringComparison.Ordinal) ? key : $"cat:{key}:{currentItemKey}";
+        bool IsCategoryFull(string key)
+        {
+            string fullKey = KeyFor(key);
+            return vbox.CategoryFullUntil.TryGetValue(fullKey, out double until) && nowArea < until;
+        }
+        void MarkCategoryFull(string key)
+        {
+            string fullKey = KeyFor(key);
+            vbox.CategoryFullUntil[fullKey] = nowArea + 15.0;
+        }
+        // Affinity fallback by tab name for items (e.g. Voidborn Reliquary Key) whose Holds() affinity is absent.
+        // General/Normal/Quad tabs and Map container tabs are always excluded, so tab 0 never receives overflow.
+        void AddFallbackTabs(List<int> tabs, string? cat)
+        {
+            if (tabs.Count > 0 || string.IsNullOrEmpty(cat)) return;
+            string[] affinities = cat switch
+            {
+                "fragment" => ["fragment", "scarab"],
+                "currency" => ["currency"],
+                "divcard" => ["divination", "card"],
+                "essence" => ["essence"],
+                "delve" => ["delve", "fossil", "resonator"],
+                "blight" => ["blight", "oil"],
+                "delirium" => ["delirium", "cluster"],
+                "breach" => ["breach"],
+                "ultimatum" => ["ultimatum", "catalyst"],
+                _ => []
+            };
+            if (affinities.Length == 0) return;
+            for (int index = 0; index < stash.Count; index++)
+            {
+                if (!stash.IsShownTab(index)) continue;
+                byte? kind = stash.TabType(index);
+                if (IsNormalOrQuadTab(stash, index, kind)) continue;
+                if (kind is byte mk && IsMapTabKind(mk)) continue;
+                string name = stash.NameOf(index);
+                if (string.IsNullOrEmpty(name)) continue;
+                foreach (string affinity in affinities)
+                {
+                    if (name.Contains(affinity, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!tabs.Contains(index)) tabs.Add(index);
+                        break;
+                    }
+                }
+            }
+        }
 
         foreach (var (id, lying) in nearby)
         {
@@ -3850,21 +4442,28 @@ public sealed class ZenExileMod : IMod, IDisposable
             var (originBy, originShared) = ground.Origin(id);
             if (!originShared && !ReferenceEquals(originBy, player)) continue;
             if (catalog.ByHash(lying.Item.TypeHash) is not { } type) continue;
-            // HARD equipment blacklist: never vacuum weapons, armour, jewellery, flasks, jewels, etc.
-            // This runs before every affinity/substring detector (blocks e.g. "Omen Wand" via "Omen").
-            if (IsEquipmentItem(type)) continue;
-            if (type.Quest is not null) continue;
-            // Never vacuum Filled Coffins (Necropolis itemised corpses), while keeping Necropolis orbs.
-            if (IsNecropolisCoffin(type, lying.Item)) continue;
-            // Skill gems (e.g. Essence Drain) must never be vacuumed by the "Essence" substring match.
-            if (IsSkillGem(type)) continue;
+            // Expanded Currencies candidates bypass the general category/equipment filters and are
+            // offered directly to tryDepositItem; the delegate rejects anything it does not own.
+            bool expandedCandidate = IsExpandedCurrencyCandidate(type, lying.Item);
+            if (!expandedCandidate)
+            {
+                // HARD equipment blacklist: never vacuum weapons, armour, jewellery, flasks, jewels, etc.
+                // This runs before every affinity/substring detector (blocks e.g. "Omen Wand" via "Omen").
+                if (IsEquipmentItem(type)) continue;
+                if (type.Quest is not null) continue;
+                if (IsLootVacuumHardExcluded(type)) continue;
+                // Never vacuum Filled Coffins (Necropolis itemised corpses), while keeping Necropolis orbs.
+                if (IsNecropolisCoffin(type, lying.Item)) continue;
+                // Skill gems (e.g. Essence Drain) must never be vacuumed by the "Essence" substring match.
+                if (IsSkillGem(type)) continue;
+            }
 
             bool want = false;
             string? category = null;
 
-            if (s.LootVacuum.CurrencyVacuumEnabled && type.Class == "StackableCurrency")
+            if (s.LootVacuum.CurrencyVacuumEnabled && string.Equals(type.Class, "StackableCurrency", StringComparison.OrdinalIgnoreCase))
             { want = true; category = "currency"; }
-            else if (s.LootVacuum.MapVacuumEnabled && LooksLikeMapItem(type, lying.Item))
+            else if (s.MapVacuumFilters.MapVacuumEnabled && LooksLikeMapItem(type, lying.Item))
             {
                 if (!MapPassesFilter(player, type, lying.Item, s, catalog)) continue;
                 want = true; category = "map";
@@ -3884,17 +4483,23 @@ public sealed class ZenExileMod : IMod, IDisposable
             { want = true; category = "breach"; }
             else if (s.LootVacuum.UltimatumVacuum && IsCatalyst(type, lying.Item))
             { want = true; category = "ultimatum"; }
-            else if (s.LootVacuum.DivinationCardVacuum && type.Class == "DivinationCard")
+            else if (s.LootVacuum.DivinationCardVacuum && string.Equals(type.Class, "DivinationCard", StringComparison.OrdinalIgnoreCase))
             { want = true; category = "divcard"; }
 
             bool currencyOrFragment = s.LootVacuum.CurrencyVacuumEnabled || s.LootVacuum.FragmentVacuum;
             if (!want && currencyOrFragment && (IsExpeditionLockerCurrency(type) || IsHeistRogueMarker(type)))
             { want = true; category = "currency"; }
-            else if (!want && s.LootVacuum.ModdedCurrencyToExpandedStash && ResolveExpandedDeposit()
-                && IsExpandedCurrencyCandidate(type, lying.Item))
-            { want = true; category = "expanded"; }
 
-            if (!want) continue;
+            // Direct Expanded Currencies probe: every eligible candidate it accepts is vacuumed even
+            // when no general Affinity category matches. tryDepositItem itself is the support check.
+            bool moddedExpandedItem = IsModdedExpandedCurrency(type, lying.Item);
+            bool standardClassItem = string.Equals(type.Class, "StackableCurrency", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(type.Class, "DivinationCard", StringComparison.OrdinalIgnoreCase)
+                || HasDedicatedProfileTab(type, lying.Item) || LooksLikeMapItem(type, lying.Item);
+            bool moddedExpandedProbe = s.LootVacuum.ModdedCurrencyToExpandedStash && expandedCandidate && moddedExpandedItem;
+            bool expandedProbe = !want && expandedCandidate
+                && (moddedExpandedItem || (!standardClassItem && (ResolveExpandedDeposit() || moddedExpandedProbe)));
+            if (!want && !expandedProbe) continue;
 
             // Maps use MapVacuumRadius; every other affinity category uses CurrencyVacuumRadius.
             double itemRadius = category == "map" ? mapRadius : currencyRadius;
@@ -3910,16 +4515,23 @@ public sealed class ZenExileMod : IMod, IDisposable
             if (!ReferenceEquals(ground.Get(id), lying)) continue;
             if (state.HandledGroundIds.Contains(id)) continue;
 
+            currentItemKey = ItemIdentity(lying.Item, type);
             bool isMap = category == "map";
-            bool expandedAvailable = s.LootVacuum.ModdedCurrencyToExpandedStash && ResolveExpandedDeposit();
-            bool expandedTried = false;
+            bool expandedAvailable = ResolveExpandedDeposit();
+            bool expandedCandidate = IsExpandedCurrencyCandidate(type, lying.Item);
+            bool moddedExpandedItem = IsModdedExpandedCurrency(type, lying.Item);
+            bool moddedExpanded = !isMap
+                && s.LootVacuum.ModdedCurrencyToExpandedStash
+                && expandedCandidate && moddedExpandedItem;
+            // Standard currency/scarabs/essences/cards must go to their profile/affinity tabs first.
+            // Only true modded/expanded-routed items (or category-less custom stacks) probe ExpandedCurrencies.
+            bool expandedRoute = !isMap && expandedAvailable && expandedCandidate
+                && (moddedExpandedItem || category is null);
+            bool expandedTried = expandedRoute;
             string itemName = !string.IsNullOrWhiteSpace(type.Name) ? type.Name : type.Id;
             string notifyKey = string.IsNullOrEmpty(type.Id) ? itemName : type.Id;
             bool expeditionLocker = !isMap && IsExpeditionLockerCurrency(type);
             bool heistLocker = !isMap && !expeditionLocker && IsHeistRogueMarker(type);
-
-            // Standard profile tabs never include general tabs [0, 1, 7]: Expanded Currencies gets its chance
-            // before any general-tab fallback whenever ModdedCurrencyToExpandedStash is enabled.
             List<int> profileTabs;
             List<int> generalTabs;
             if (isMap)
@@ -3930,26 +4542,55 @@ public sealed class ZenExileMod : IMod, IDisposable
             else
             {
                 TabsForVacuumSplit(stash, lying.Item.TypeHash, out profileTabs, out generalTabs);
+                // Strict profile isolation: generalTabs stays empty; if the profile tab is full, leave the item on the ground.
+                generalTabs.Clear();
             }
-            var allTabs = new List<int>(profileTabs.Count + generalTabs.Count);
+            AddFallbackTabs(profileTabs, category);
+            var allTabs = new List<int>(profileTabs.Count);
             allTabs.AddRange(profileTabs);
-            allTabs.AddRange(generalTabs);
-
-            if (allTabs.Count == 0 && !expandedAvailable && !expeditionLocker && !heistLocker)
+            string categoryKey = FullKey(category);
+            if (allTabs.Count == 0 && !expeditionLocker && !heistLocker && !expandedRoute)
             {
-                NotifyStashFull(player, vbox, notifyKey, itemName);
-                _vacuumNoRoom.AddOrUpdate(lying, VacuumNoRoomMarker);
+                if (moddedExpanded && !expandedAvailable) continue; // wait for late-loaded ExpandedCurrencies
+                if (IsCategoryFull(categoryKey)) continue;
+                MarkCategoryFull(categoryKey);
+                NotifyStashFull(player, vbox, categoryKey, itemName);
                 LogVacuumSkip(vbox, player, type, itemName, allTabs, expandedTried, "NoMatchingTab");
                 continue;
             }
-
-            // Expedition currency -> native Expedition Locker (row 69), Rogue's Marker -> native Heist Locker (row 56).
-            // Native StoreFromAffinityAsync works from Main/Expanded inventory, so the ground stack is picked up first.
-            // If the locker API is missing/full, the same stack falls back to normal stash routing.
-            if ((expeditionLocker || heistLocker) && FindPlayerInventories(player) is { } inv)
+            // Expanded Currencies accepts a bare ground Item directly: never route modded currency through
+            // the player's inventory/backpack. On rejection leave the ground item untouched and cache 15 s.
+            if (expandedRoute && !expeditionLocker && !heistLocker)
             {
-                // Claim the ground id before the first await/mutation: every exit below keeps it handled,
-                // so a later vacuum tick can never pick up or deposit the same stack again.
+                bool mustUseExpanded = moddedExpandedItem || profileTabs.Count == 0;
+                if (IsCategoryFull("expanded"))
+                {
+                    if (mustUseExpanded) continue;
+                }
+                else if (await TryDepositExpandedAsync(player, lying.Item))
+                {
+                    state.HandledGroundIds.Add(id);
+                    if (ground.Get(id) is not null)
+                        await Game.SendWorldRemoval(player, id, $"0x02bd zenexile vacuum removed 0x{id:x}");
+                    LogVacuumStashed(state, type, itemName, lying.Item.StackSize, "ExpandedCurrencies");
+                    continue;
+                }
+                else
+                {
+                    MarkCategoryFull("expanded");
+                    NotifyStashFull(player, vbox, "expanded", itemName);
+                    LogVacuumSkip(vbox, player, type, itemName, allTabs, expandedTried, "ExpandedCurrenciesFullOrRejected");
+                    if (mustUseExpanded) continue;
+                }
+            }
+            if (moddedExpanded && !expandedAvailable && !expeditionLocker && !heistLocker) continue;
+
+            if ((expeditionLocker || heistLocker || expandedRoute) && FindPlayerInventories(player) is { } inv)
+            {
+                string lockerName = expeditionLocker ? "ExpeditionLocker" : heistLocker ? "HeistLocker" : "ExpandedCurrencies";
+                string lockerKey = expeditionLocker ? "locker:expedition" : heistLocker ? "locker:heist" : "expanded";
+                if (IsCategoryFull(lockerKey)) continue;
+                var (lockerOriginBy, lockerOriginShared) = ground.Origin(id);
                 if (!state.HandledGroundIds.Add(id)) continue;
                 var beforePickup = SnapshotInventoryStacks(inv);
                 Game.GroundPickup? pickup = null;
@@ -3961,47 +4602,72 @@ public sealed class ZenExileMod : IMod, IDisposable
                     var picked = FindPickedInventoryItem(inv, beforePickup, lying.Item.TypeHash);
                     if (picked is { } p)
                     {
-                        string lockerName = expeditionLocker ? "ExpeditionLocker" : "HeistLocker";
                         MethodInfo? storeMethod = expeditionLocker ? _expeditionLockerStoreAffinity : _heistLockerStoreAffinity;
                         byte affinity = expeditionLocker ? ExpeditionLockerAffinity : HeistLockerAffinity;
-                        (bool Stored, string Reason) lockerResult = storeMethod is not null
-                            ? await TryStoreToLockerAsync(player, storeMethod, affinity, p.Id)
-                            : (false, LockerUnavailableReason(expeditionLocker));
+                        (bool Stored, string Reason) lockerResult = (false, lockerName);
+                        // Native locker APIs move a whole inventory item; never use them when pickup merged into a player's stack.
+                        if ((expeditionLocker || heistLocker) && !p.PreExisting)
+                        {
+                            lockerResult = storeMethod is not null
+                                ? await TryStoreToLockerAsync(player, storeMethod, affinity, p.Id)
+                                : (false, LockerUnavailableReason(expeditionLocker));
+                        }
                         if (lockerResult.Stored)
                         {
                             if (ground.Get(id) is not null)
                                 await Game.SendWorldRemoval(player, id, $"0x02bd zenexile vacuum removed 0x{id:x}");
-                            LogVacuumStashed(state, type, itemName, lying.Item.StackSize, lockerName);
+                            LogVacuumStashed(state, type, itemName, p.Amount, lockerName);
                             continue;
                         }
-                        LogLockerFailureOnce(lockerName, lockerResult.Reason);
+                        if ((expeditionLocker || heistLocker) && !p.PreExisting) LogLockerFailureOnce(lockerName, lockerResult.Reason);
+                        bool expandedAllowed = expandedRoute || (expandedAvailable && expandedCandidate && (moddedExpandedItem || category is null));
                         var fallback = await TryStashInventoryStackAsync(player, stash, inv, p.Row, p.Id, type,
-                            profileTabs, generalTabs, expandedAvailable);
+                            profileTabs, generalTabs, expandedAllowed, p.Amount, p.PreviousStack, p.PreExisting);
                         if (fallback.Stored)
                         {
-                            if (ground.Get(id) is not null)
-                                await Game.SendWorldRemoval(player, id, $"0x02bd zenexile vacuum removed 0x{id:x}");
-                            LogVacuumStashed(state, type, itemName, fallback.Count, fallback.Target ?? lockerName);
+                            if (fallback.Left == 0)
+                            {
+                                if (ground.Get(id) is not null)
+                                    await Game.SendWorldRemoval(player, id, $"0x02bd zenexile vacuum removed 0x{id:x}");
+                                LogVacuumStashed(state, type, itemName, p.Amount, fallback.Target ?? lockerName);
+                            }
+                            else
+                            {
+                                // Partial storage: put the unstored remainder back on the ground, never leave it in inventory.
+                                if (ground.Get(id) is not null)
+                                    await Game.SendWorldRemoval(player, id, $"0x02bd zenexile vacuum removed 0x{id:x}");
+                                var rest = lying with { Item = lying.Item with { StackSize = (ushort)fallback.Left } };
+                                uint restId = ground.Add(rest, lockerOriginBy, lockerOriginShared, justDropped: false);
+                                await Game.SendWorldCreate(player, restId,
+                                    InstanceEntities.CreateObject(restId, InstanceEntities.ObjectTypeHash(WorldItemObject.MetadataPath), rest.Blob()),
+                                    $"0x02bb zenexile vacuum remainder 0x{restId:x}");
+                                MarkCategoryFull(lockerKey);
+                                NotifyStashFull(player, vbox, lockerKey, itemName);
+                                LogVacuumStashed(state, type, itemName, p.Amount - fallback.Left, fallback.Target ?? lockerName);
+                                LogVacuumSkip(vbox, player, type, itemName, allTabs, expandedTried, "StashFull");
+                            }
                             continue;
                         }
-                        if (ground.Get(id) is not null)
-                            await Game.SendWorldRemoval(player, id, $"0x02bd zenexile vacuum removed 0x{id:x}");
-                        NotifyStashFull(player, vbox, notifyKey, itemName);
-                        LogVacuumSkip(vbox, player, type, itemName, allTabs, expandedTried, "LockerAndStashFull");
+                        // Full/rejected: revert only the freshly picked delta, protect existing stacks and leave the ground item.
+                        await RevertPickedInventoryAsync(player, inv, p.Row, p.Id, p.PreviousStack, p.PreExisting);
+                        state.HandledGroundIds.Remove(id);
+                        string failKey = expandedRoute ? "expanded" : lockerKey;
+                        MarkCategoryFull(failKey);
+                        NotifyStashFull(player, vbox, failKey, itemName);
+                        LogVacuumSkip(vbox, player, type, itemName, allTabs, expandedTried, expandedRoute ? "ExpandedCurrenciesFullOrRejected" : "LockerAndStashFull");
                         continue;
                     }
-                    if (ground.Get(id) is not null)
-                        await Game.SendWorldRemoval(player, id, $"0x02bd zenexile vacuum removed 0x{id:x}");
+                    // Pickup could not be attributed to a new stack or stack delta: never clear the ground item.
+                    state.HandledGroundIds.Remove(id);
+                    MarkCategoryFull(lockerKey);
+                    NotifyStashFull(player, vbox, lockerKey, itemName);
                     LogVacuumSkip(vbox, player, type, itemName, allTabs, expandedTried, "LockerPickupUnresolved");
                     continue;
                 }
-                // TakeGroundStack failed without producing a pickup: if the stack is still on the ground,
-                // release the claim and let the normal ground.Take/stash path handle it once below.
                 if (ground.Get(id) is null) continue;
                 state.HandledGroundIds.Remove(id);
             }
-
-            // Non-locker path: claim the id before removing the stack from the ground.
+            if (IsCategoryFull(categoryKey)) continue;
             if (!state.HandledGroundIds.Add(id)) continue;
             var (originBy, originShared) = ground.Origin(id);
             if (ground.Take(id, lying) is null) continue;   // someone else got it first
@@ -4047,30 +4713,9 @@ public sealed class ZenExileMod : IMod, IDisposable
                 }
             }
 
-            // 1) Expanded Currencies first when ModdedCurrencyToExpandedStash is enabled: tryDepositItem decides
-            // exactly what it owns (modded currency, Ducat/Mist/Barya, Tattoos, Omens, etc.) before Currency/profile tabs.
-            bool expandedStored = false;
-            bool expandedEligible = expandedAvailable && !isMap && IsExpandedCurrencyCandidate(type, lying.Item);
-            if (expandedEligible)
-            {
-                expandedTried = true;
-                int before = left;
-                if (await TryDepositExpandedAsync(player, lying.Item with { StackSize = (ushort)left }))
-                {
-                    totalStored += before;
-                    anyStored = true;
-                    expandedStored = true;
-                    storedTarget = "ExpandedCurrencies";
-                    left = 0;
-                    LogVacuumStashed(state, type, itemName, before, "ExpandedCurrencies");
-                }
-            }
-
-            // 2) Standard profile tabs only if Expanded Currencies declined (or is disabled).
+            // Expanded Currencies already declined this item above; continue with profile/general tabs.
             if (left > 0)
                 await StoreFromTabsAsync(profileTabs);
-
-            // 3) General tabs [0, 1, 7] only if both Expanded Currencies and profile tabs declined.
             if (left > 0)
                 await StoreFromTabsAsync(generalTabs);
 
@@ -4078,21 +4723,22 @@ public sealed class ZenExileMod : IMod, IDisposable
             {
                 // Neither AccountStash nor ExpandedCurrencies accepted it: back on the ground as it lay.
                 ground.Restore(id, lying, originBy, originShared);
-                _vacuumNoRoom.AddOrUpdate(lying, VacuumNoRoomMarker);
-                NotifyStashFull(player, vbox, notifyKey, itemName);
+                state.HandledGroundIds.Remove(id);
+                MarkCategoryFull(categoryKey);
+                NotifyStashFull(player, vbox, categoryKey, itemName);
                 LogVacuumSkip(vbox, player, type, itemName, allTabs, expandedTried, "StashFull");
                 continue;
             }
 
             state.HandledGroundIds.Add(id);
             await Game.SendWorldRemoval(player, id, $"0x02bd zenexile vacuum removed 0x{id:x}");
-            LogVacuumStashed(state, type, itemName, totalStored,
-                expandedStored ? "ExpandedCurrencies" : storedTarget ?? "AccountStash");
+            LogVacuumStashed(state, type, itemName, totalStored, storedTarget ?? "AccountStash");
 
             if (left > 0)
             {
-                // Remainder no tab/stash accepted: notify (30 s anti-spam) and put the rest on the ground.
-                NotifyStashFull(player, vbox, notifyKey, itemName);
+                // Remainder no tab/stash accepted: cache category 15 s, notify once, and put the rest on the ground.
+                MarkCategoryFull(categoryKey);
+                NotifyStashFull(player, vbox, categoryKey, itemName);
                 LogVacuumSkip(vbox, player, type, itemName, allTabs, expandedTried, "StashFull");
                 var rest = lying with { Item = lying.Item with { StackSize = (ushort)left } };
                 uint restId = ground.Add(rest, originBy, originShared, justDropped: false);
@@ -4104,26 +4750,27 @@ public sealed class ZenExileMod : IMod, IDisposable
 
     }
 
+        readonly HashSet<string> _vacuumSessionLogged = new(StringComparer.OrdinalIgnoreCase);
+    bool ClaimVacuumLog(ItemCatalog.BaseType type, string itemName)
+    {
+        string key = !string.IsNullOrEmpty(type.Id) ? type.Id : (!string.IsNullOrEmpty(type.Name) ? type.Name : type.Hash.ToString(CultureInfo.InvariantCulture));
+        lock (_debugLogLock) return _vacuumSessionLogged.Add(key);
+    }
     void LogVacuumStashed(PlayerState state, ItemCatalog.BaseType type, string itemName, int count, string target)
     {
-        string key = string.IsNullOrEmpty(type.Id) ? type.Hash.ToString(CultureInfo.InvariantCulture) : type.Id;
-        if (!state.VacuumStashedLogged.Add(key)) return;
+        if (!ClaimVacuumLog(type, itemName)) return;
         DebugLog($"[Vacuum] Stashed {itemName} x{count} -> {target}");
     }
-
     void LogVacuumSkip(VacuumBox box, Player player, ItemCatalog.BaseType type, string itemName,
         List<int> tabs, bool expandedTried, string reason)
     {
         string baseId = string.IsNullOrEmpty(type.Id) ? itemName : type.Id;
-        double now = Game.AreaTime(player);
-        if (box.LastSkipLogByBaseId.TryGetValue(baseId, out double last) && now >= last && now - last < 30.0) return;
-        box.LastSkipLogByBaseId[baseId] = now;
-        DebugLog($"[Vacuum:Skip] {itemName} (BaseId={baseId}) -> triedTabs=[{string.Join(",", tabs)}], expandedTried={(expandedTried ? "true" : "false")}, reason={reason}");
-    }
-
-    // ---- Affinity category detectors ----
-
-    static bool IsSkillGem(ItemCatalog.BaseType type)
+        if (!ClaimVacuumLog(type, itemName)) return;
+        if (expandedTried)
+            DebugLog($"[EXPANDED_PROBE] {itemName} (BaseId={baseId}) left on ground reason={reason}");
+        else
+            DebugLog($"[Vacuum:Skip] {itemName} (BaseId={baseId}) -> triedTabs=[{string.Join(",", tabs)}], expandedTried=false, reason={reason}");
+    }static bool IsSkillGem(ItemCatalog.BaseType type)
     {
         string cls = type.Class ?? "";
         if (cls.Equals("Active Skill Gem", StringComparison.OrdinalIgnoreCase)
@@ -4181,15 +4828,30 @@ public sealed class ZenExileMod : IMod, IDisposable
         || type.Name.Contains("Essence", StringComparison.OrdinalIgnoreCase)
         || item.Rarity == ItemRarity.Unique && type.Id.Contains("RemnantOfCorruption", StringComparison.OrdinalIgnoreCase);
 
+    static bool IsScarab(ItemCatalog.BaseType type, Item item)
+    {
+        static bool Matches(string? text) =>
+            !string.IsNullOrEmpty(text)
+            && (text.Contains("Scarab", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("/Scarabs/", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("MapFragment", StringComparison.OrdinalIgnoreCase));
+        if (Matches(type.Id) || Matches(type.Name)) return true;
+        foreach (var component in type.Components)
+            if (component is not null && Matches(component)) return true;
+        string cls = type.Class ?? "";
+        return cls.Contains("Scarab", StringComparison.OrdinalIgnoreCase)
+            || cls.Equals("MapFragment", StringComparison.OrdinalIgnoreCase)
+            || cls.Equals("Map Fragment", StringComparison.OrdinalIgnoreCase);
+    }
+
     static bool IsFragmentOrScarabOrInvitation(ItemCatalog.BaseType type, Item item)
     {
         // Scarabs, fragments, invitations, reliquary/vault keys and puzzle boxes are frequently
         // misclassified (MiscMapItem, or a MaxStack==1 Fragment/Key like Voidborn Reliquary Key and
-        // Valdo's Puzzle Box). Match on Id/Name and ignore MaxStack; class just has to be one of the
-        // plausible loot classes (not e.g. DivinationCard or an equipable).
-        bool looksLike = type.Id.Contains("Scarab", StringComparison.OrdinalIgnoreCase)
-            || type.Name.Contains("Scarab", StringComparison.OrdinalIgnoreCase)
-            || type.Id.Contains("Fragment", StringComparison.OrdinalIgnoreCase)
+        // Valdo's Puzzle Box). Match on Id/Name, metadata paths and MapFragment/Scarab components;
+        // class just has to be one of the plausible loot classes (not an equipable/DivinationCard).
+        if (IsScarab(type, item)) return true;
+        bool looksLike = type.Id.Contains("Fragment", StringComparison.OrdinalIgnoreCase)
             || type.Id.Contains("Invitation", StringComparison.OrdinalIgnoreCase)
             || type.Id.Contains("Reliquary", StringComparison.OrdinalIgnoreCase)
             || type.Id.Contains("VaultKey", StringComparison.OrdinalIgnoreCase)
@@ -4293,12 +4955,22 @@ public sealed class ZenExileMod : IMod, IDisposable
     {
         // Blighted, Blight-ravaged and Delirious maps are excluded completely (never picked, never notified).
         if (IsBlightedMap(catalog, type, item) || IsDeliriousMap(catalog, type, item)) return false;
-        if (IsUniqueMap(type, item)) return s.LootVacuum.MapVacuumUnique;
-        if (IsGuardianMap(catalog, type, item)) return s.LootVacuum.MapVacuumGuardian;
+        bool corrupted = IsCorruptedMap(type, item);
+        // Special map categories come first; each has its own clean/corrupted checkbox pair.
+        if (IsNightmareMap(catalog, type, item))
+            return corrupted ? s.MapVacuumFilters.VacuumCorruptedNightmareMaps : s.MapVacuumFilters.VacuumNightmareMaps;
+        if (IsGuardianMap(catalog, type, item))
+            return corrupted ? s.MapVacuumFilters.VacuumCorruptedGuardianMaps : s.MapVacuumFilters.VacuumGuardianMaps;
+        if (IsUniqueMap(type, item))
+            return corrupted ? s.MapVacuumFilters.VacuumCorruptedUniqueMaps : s.MapVacuumFilters.VacuumUniqueMaps;
 
         int tier = MapTierOf(player, type, item);
-        if (tier < 1) return false;
-        return tier >= s.LootVacuum.MapVacuumMinTier && tier <= 17;
+        if (tier < 1 || tier < s.MapVacuumFilters.MapVacuumMinTier || tier > 17) return false;
+        if (item.Rarity == ItemRarity.Magic)
+            return corrupted ? s.MapVacuumFilters.VacuumCorruptedMagicMaps : s.MapVacuumFilters.VacuumMagicMaps;
+        if (item.Rarity == ItemRarity.Rare)
+            return corrupted ? s.MapVacuumFilters.VacuumCorruptedRareMaps : s.MapVacuumFilters.VacuumRareMaps;
+        return corrupted ? s.MapVacuumFilters.VacuumCorruptedNormalMaps : s.MapVacuumFilters.VacuumNormalMaps;
     }
 
     static bool IsUniqueMap(ItemCatalog.BaseType type, Item item) =>
@@ -4308,6 +4980,16 @@ public sealed class ZenExileMod : IMod, IDisposable
 
     static bool IsGuardianMap(ItemCatalog catalog, ItemCatalog.BaseType type, Item item) =>
         TypeOrModsMatch(catalog, type, item, GuardianMapTokens);
+
+    static readonly string[] NightmareMapTokens = ["MapKeyNightmareBoss", "Nightmare"];
+
+    static bool IsNightmareMap(ItemCatalog catalog, ItemCatalog.BaseType type, Item item) =>
+        TypeOrModsMatch(catalog, type, item, NightmareMapTokens);
+
+    static bool IsCorruptedMap(ItemCatalog.BaseType type, Item item) =>
+        (GetBoolMember(item, "Corrupted") || GetBoolMember(item, "IsCorrupted"))
+        || type.Id.Contains("Corrupt", StringComparison.OrdinalIgnoreCase)
+        || type.Name.Contains("Corrupt", StringComparison.OrdinalIgnoreCase);
 
     static int MapTierOf(Player player, ItemCatalog.BaseType type, Item item)
     {
@@ -4341,7 +5023,6 @@ public sealed class ZenExileMod : IMod, IDisposable
 
     static bool ResolveExpandedDeposit()
     {
-        if (_expandedTryDepositItem is not null) return true;
         try
         {
             _expandedTryDepositItem = AppDomain.CurrentDomain.GetData("localexile.expandedcurrencies.tryDepositItem")
@@ -4550,13 +5231,119 @@ public sealed class ZenExileMod : IMod, IDisposable
         return false;
     }
 
+    // Hard LootVacuum exclusions for items that have no dedicated Affinity tab: Forbidden/Research Tomes,
+    // Sanctum relics, Alva's chronicles (Itemised Temple) and similar quest/account items.
+    static bool IsLootVacuumHardExcluded(ItemCatalog.BaseType type)
+    {
+        static bool Blocked(string? text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            if (text.Contains("Metadata/Items/Sanctum/", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Metadata/Items/Incursion/", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("ForbiddenTome", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Forbidden Tome", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("SanctumKey", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("SanctumFloor", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("ItemisedTemple", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Metadata/Items/Charms", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("WildwoodCharm", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Wildwood Charm", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Chronicle", StringComparison.OrdinalIgnoreCase))
+                return true;
+            return text.Contains("Sanctum", StringComparison.OrdinalIgnoreCase)
+                && (text.Contains("Relic", StringComparison.OrdinalIgnoreCase)
+                    || text.Contains("Tome", StringComparison.OrdinalIgnoreCase));
+        }
+        if (Blocked(type.Id) || Blocked(type.Name)) return true;
+        foreach (var component in type.Components)
+            if (component is not null && Blocked(component)) return true;
+        string cls = type.Class ?? "";
+        return cls.Contains("Sanctum", StringComparison.OrdinalIgnoreCase)
+            || cls.Contains("Relic", StringComparison.OrdinalIgnoreCase)
+            || cls.Contains("Chronicle", StringComparison.OrdinalIgnoreCase)
+            || cls.Contains("Charm", StringComparison.OrdinalIgnoreCase)
+            || cls.Contains("QuestItem", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Forbidden Crafting orbs use modded metadata/names (ForbiddenCraft, Forbidden Craft variants)
+    // and must be offered to Expanded Currencies before any stash-tab fallback.
+    static bool IsForbiddenCraftingOrb(ItemCatalog.BaseType type, Item item)
+    {
+        static bool Matches(string? text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            return text.Contains("ForbiddenCraft", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Forbidden Craft", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Forbidden_Craft", StringComparison.OrdinalIgnoreCase);
+        }
+        if (Matches(type.Id) || Matches(type.Name)) return true;
+        foreach (var component in type.Components)
+            if (component is not null && Matches(component)) return true;
+        return false;
+    }
+
+    // True for custom/modded currencies owned by Expanded Currencies (including Forbidden Crafting orbs).
+    static bool IsModdedExpandedCurrency(ItemCatalog.BaseType type, Item item)
+    {
+        if (IsForbiddenCraftingOrb(type, item)) return true;
+        if (IsEquipmentItem(type)) return false;
+        static bool HasModdedMetadata(string? text) =>
+            !string.IsNullOrEmpty(text)
+            && (text.Contains("LocalExile", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("ModdedCurrency", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("CustomCurrency", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("ExpandedCurrenc", StringComparison.OrdinalIgnoreCase));
+        if (HasModdedMetadata(type.Id) || HasModdedMetadata(type.Name)) return true;
+        foreach (var component in type.Components)
+            if (component is not null && HasModdedMetadata(component)) return true;
+        static bool HasExpandedToken(string? text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            return text.Contains("ReliquaryKey", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Reliquary Key", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Voidborn", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Tattoo", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Rune", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Scrying", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Recombinator", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Reflecting Mist", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("ReflectingMist", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Omen", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Ducat", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Barya", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Siphoning", StringComparison.OrdinalIgnoreCase);
+        }
+        if (HasExpandedToken(type.Id) || HasExpandedToken(type.Name)) return true;
+        foreach (var component in type.Components)
+            if (component is not null && HasExpandedToken(component)) return true;
+        return false;
+    }
+
     // Expanded Currencies owns the final accept/reject decision via tryDepositItem; the vacuum only
     // broadens the pickup filter to all currency-like stacks and custom/mod-metadata stackables.
-    static bool IsExpandedCurrencyCandidate(ItemCatalog.BaseType type, Item item)
+    bool IsExpandedCurrencyCandidate(ItemCatalog.BaseType type, Item item)
     {
-        if (IsEquipmentItem(type)) return false;
-        if (type.Class == "Map" || CurrencyEffects.IsMap(item, type)) return false;
+        if (IsForbiddenCraftingOrb(type, item)) return true;
+        if (type.Class == "Map" || type.Class == "DivinationCard" || CurrencyEffects.IsMap(item, type)) return false;
         if (IsSkillGem(type) || type.Quest is not null || IsNecropolisCoffin(type, item)) return false;
+        static bool HasModdedMetadata(string? text) =>
+            !string.IsNullOrEmpty(text)
+            && (text.Contains("LocalExile", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("ModdedCurrency", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("CustomCurrency", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("ExpandedCurrenc", StringComparison.OrdinalIgnoreCase));
+        bool moddedMetadata = HasModdedMetadata(type.Id) || HasModdedMetadata(type.Name);
+        foreach (var component in type.Components)
+            if (component is not null && HasModdedMetadata(component)) { moddedMetadata = true; break; }
+        // Modded/Expanded currencies may use classes like Relic that the generic equipment blacklist
+        // rejects; let tryDepositItem decide for explicit modded metadata before those filters.
+        if (moddedMetadata) return true;
+        if (IsEquipmentItem(type)) return false;
+        if (IsLootVacuumHardExcluded(type)) return false;
+        // Universal delegate-driven routing: with ModdedCurrencyToExpandedStash enabled, every item
+        // that survives the blacklist/equipment filters is offered to Expanded Currencies first;
+        // tryDepositItem is the authoritative accept/reject check.
+        if (Settings().LootVacuum.ModdedCurrencyToExpandedStash) return true;
         static bool HasCurrencyMetadata(string? text) =>
             !string.IsNullOrEmpty(text)
             && (text.Contains("ExpandedCurrenc", StringComparison.OrdinalIgnoreCase)
@@ -4574,7 +5361,6 @@ public sealed class ZenExileMod : IMod, IDisposable
             || (type.Class?.Contains("Tattoo", StringComparison.OrdinalIgnoreCase) ?? false)
             || (type.Class?.Contains("Omen", StringComparison.OrdinalIgnoreCase) ?? false))
             return true;
-        if (type.MaxStack > 1) return true;
         if (HasCurrencyMetadata(type.Id) || HasCurrencyMetadata(type.Name)) return true;
         foreach (var component in type.Components)
             if (component is not null && HasCurrencyMetadata(component)) return true;
@@ -4656,19 +5442,49 @@ public sealed class ZenExileMod : IMod, IDisposable
         return snapshot;
     }
 
-    static (byte Row, uint Id)? FindPickedInventoryItem(PlayerInventories inv, List<(uint Id, ushort Stack)> before, uint typeHash)
+    static (byte Row, uint Id, int Amount, ushort PreviousStack, bool PreExisting)? FindPickedInventoryItem(PlayerInventories inv, List<(uint Id, ushort Stack)> before, uint typeHash)
     {
         var old = new Dictionary<uint, ushort>();
         foreach (var (id, stack) in before) old[id] = stack;
-        (byte Row, uint Id)? fallback = null;
         foreach (byte row in new[] { PlayerInventories.MainInventory, PlayerInventories.ExpandedInventory, PlayerInventories.Cursor })
             foreach (var it in inv.Items(row))
             {
                 if (it.Item.TypeHash != typeHash) continue;
-                fallback ??= (row, it.Id);
-                if (!old.TryGetValue(it.Id, out ushort prev) || it.Item.StackSize > prev) return (row, it.Id);
+                if (old.TryGetValue(it.Id, out ushort prev))
+                {
+                    if (it.Item.StackSize > prev)
+                        return (row, it.Id, it.Item.StackSize - prev, prev, true);
+                    continue;
+                }
+                return (row, it.Id, it.Item.StackSize, 0, false);
             }
-        return fallback;
+        return null;
+    }
+
+    async Task RevertPickedInventoryAsync(Player player, PlayerInventories inv, byte row, uint invItemId, ushort previousStack, bool preExisting)
+    {
+        InventoryItem? changed = null;
+        bool removed = false;
+        if (preExisting)
+        {
+            changed = inv.SetStackSize(row, invItemId, previousStack);
+        }
+        else
+        {
+            if (inv.Remove(row, invItemId) is not null) removed = true;
+        }
+        if (!removed && changed is null) return;
+        try
+        {
+            await Program.PlayerOf(player).Send(InstanceItems.InventoryChange(
+                    PlayerInventories.InventoryId(row), inv.NextRevision(row),
+                    [invItemId], changed is null ? [] : [changed]),
+                "0x00bf zenexile vacuum protected pickup revert");
+        }
+        catch (Exception e)
+        {
+            DebugLog($"[Vacuum] Pickup revert sync error: {e.GetBaseException().Message}");
+        }
     }
 
     static async Task<object?> AwaitReflectionTaskResultAsync(object? value)
@@ -4721,14 +5537,16 @@ public sealed class ZenExileMod : IMod, IDisposable
         DebugLog($"[Vacuum:Locker] {locker} failed: {reason}; falling back to stash");
     }
 
-    // Locker full/unavailable after the native pickup: move the picked stack from inventory to normal stash tabs.
-    async Task<(bool Stored, int Count, string? Target)> TryStashInventoryStackAsync(
+    // Locker full/unavailable after the native pickup: move only the freshly picked amount to the preferred
+    // vault/stash tabs. Existing player stacks (main inventory or ExpandedInventory/backpack) are never removed.
+    async Task<(bool Stored, int Left, string? Target)> TryStashInventoryStackAsync(
         Player player, AccountStash stash, PlayerInventories inv, byte row, uint invItemId,
-        ItemCatalog.BaseType type, List<int> profileTabs, List<int> generalTabs, bool expandedAvailable)
+        ItemCatalog.BaseType type, List<int> profileTabs, List<int> generalTabs, bool expandedAvailable,
+        int pickedAmount, ushort previousStack, bool preExisting)
     {
         var live = inv.Items(row).FirstOrDefault(i => i.Id == invItemId);
-        if (live is null) return (false, 0, null);
-        int left = live.Item.StackSize;
+        if (live is null || pickedAmount <= 0) return (false, pickedAmount, null);
+        int left = pickedAmount;
         int storedTotal = 0;
         int expandedStored = 0;
         string? target = null;
@@ -4755,7 +5573,11 @@ public sealed class ZenExileMod : IMod, IDisposable
             }
         }
 
-        bool expandedEligible = expandedAvailable && left > 0 && IsExpandedCurrencyCandidate(type, live.Item);
+        bool preferExpanded = left > 0
+            && Settings().LootVacuum.ModdedCurrencyToExpandedStash
+            && IsModdedExpandedCurrency(type, live.Item);
+        bool expandedEligible = (preferExpanded || (expandedAvailable && IsModdedExpandedCurrency(type, live.Item)))
+            && left > 0 && !LooksLikeMapItem(type, live.Item);
         if (expandedEligible)
         {
             int before = left;
@@ -4767,19 +5589,22 @@ public sealed class ZenExileMod : IMod, IDisposable
                 left = 0;
             }
         }
+        // ExpandedCurrencies is preferred, never a hard blocker: rejected/disabled items fall back to tabs.
         if (left > 0) await StoreTabsAsync(profileTabs);
         if (left > 0) await StoreTabsAsync(generalTabs);
-        if (storedTotal <= 0) return (false, 0, null);
+        if (storedTotal <= 0) return (false, pickedAmount, null);
 
+        // Remove only the freshly picked delta: restore a pre-existing stack to its previous size and
+        // delete a newly created pickup stack. Any unstored remainder is returned to ground by the caller.
         InventoryItem? changed = null;
         bool removed = false;
-        if (left == 0)
+        if (preExisting)
         {
-            if (inv.Remove(row, invItemId) is not null) removed = true;
+            changed = inv.SetStackSize(row, invItemId, previousStack);
         }
         else
         {
-            changed = inv.SetStackSize(row, invItemId, (ushort)left);
+            if (inv.Remove(row, invItemId) is not null) removed = true;
         }
         if (removed || changed is not null)
         {
@@ -4795,8 +5620,8 @@ public sealed class ZenExileMod : IMod, IDisposable
                 DebugLog($"[Vacuum] Locker fallback inventory sync error: {e.GetBaseException().Message}");
             }
         }
-        if (expandedStored > 0) target = "ExpandedCurrencies";
-        return (true, storedTotal, target);
+        if (expandedStored > 0 && storedTotal == expandedStored) target = "ExpandedCurrencies";
+        return (true, left, target);
     }
 
     // ====================================================================================
@@ -4808,16 +5633,18 @@ public sealed class ZenExileMod : IMod, IDisposable
     {
         public double Seconds;
         public readonly SemaphoreSlim Gate = new(1, 1);
+        public readonly Dictionary<string, double> CategoryFullUntil = new(StringComparer.Ordinal);
         public readonly Dictionary<string, double> LastFullNotifyByItem = new(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, double> LastSkipLogByBaseId = new(StringComparer.OrdinalIgnoreCase);
     }
     static readonly ConditionalWeakTable<Player, VacuumBox> _vacuumClock = new();
 
     static bool VacuumActive(SettingsModel s) =>
-        s.LootVacuum.CurrencyVacuumEnabled || s.LootVacuum.MapVacuumEnabled
+        s.LootVacuum.CurrencyVacuumEnabled || s.MapVacuumFilters.MapVacuumEnabled
         || s.LootVacuum.EssenceVacuum || s.LootVacuum.FragmentVacuum || s.LootVacuum.DelveVacuum
         || s.LootVacuum.BlightVacuum || s.LootVacuum.DeliriumVacuum || s.LootVacuum.BreachVacuum
-        || s.LootVacuum.UltimatumVacuum || s.LootVacuum.DivinationCardVacuum;
+        || s.LootVacuum.UltimatumVacuum || s.LootVacuum.DivinationCardVacuum
+        || s.LootVacuum.ModdedCurrencyToExpandedStash;
 
     async Task VacuumTick(Player player, double seconds)
     {
@@ -4995,7 +5822,6 @@ public sealed class ZenExileMod : IMod, IDisposable
     static List<int> TabsFor(AccountStash stash, uint itemTypeHash, bool mapsOnly = false)
     {
         var special = new List<int>();
-        var general = new List<int>();
 
         for (int index = 0; index < stash.Count; index++)
         {
@@ -5008,10 +5834,11 @@ public sealed class ZenExileMod : IMod, IDisposable
                 continue;
             }
             if (!stash.Holds(index, itemTypeHash)) continue;
-            if (IsNormalOrQuadTab(stash, index, kind)) general.Add(index);
-            else special.Add(index);
+            // Strict profile isolation: Normal/Premium/Quad tabs are never fallback destinations.
+            if (IsNormalOrQuadTab(stash, index, kind)) continue;
+            special.Add(index);
         }
-        return [.. special, .. general];
+        return special;
     }
 
     // Standard profile tabs and general tabs [0, 1, 7] separately, so Expanded Currencies is tried before general tabs.
@@ -5025,8 +5852,9 @@ public sealed class ZenExileMod : IMod, IDisposable
             byte? kind = stash.TabType(index);
             if (kind is byte mk && IsMapTabKind(mk)) continue;
             if (!stash.Holds(index, itemTypeHash)) continue;
-            if (IsNormalOrQuadTab(stash, index, kind)) general.Add(index);
-            else profile.Add(index);
+            // Strict profile isolation: never return Premium/Quad/Normal fallback tabs.
+            if (IsNormalOrQuadTab(stash, index, kind)) continue;
+            profile.Add(index);
         }
     }
 
@@ -5122,7 +5950,7 @@ public sealed class ZenExileMod : IMod, IDisposable
     static void NotifyStashFull(Player player, VacuumBox box, string key, string itemName)
     {
         double now = Game.AreaTime(player);
-        if (box.LastFullNotifyByItem.TryGetValue(key, out double last) && now >= last && now - last < 30.0) return;
+        if (box.LastFullNotifyByItem.TryGetValue(key, out double last) && now >= last && now - last < 15.0) return;
         box.LastFullNotifyByItem[key] = now;
         try { Program.PlayerOf(player).Tell($"[ZenExile] Stash full for {itemName} — left on ground."); }
         catch { }

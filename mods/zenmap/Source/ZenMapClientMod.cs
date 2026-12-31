@@ -24,7 +24,7 @@ public sealed record ZenMapSettingsSync(bool FullMapReveal);
 public sealed record ZenMapSyncAck(bool FullMapReveal, string? AreaId);
 
 /// <summary>
-/// ZenMap 1.0.0 client mod. Sends the fullMapReveal setting to the server half over LECE's NMOD
+/// ZenMap 1.0.1 client mod. Sends the fullMapReveal setting to the server half over LECE's NMOD
 /// bridge so the server can set the native <c>Stat.MapMinimapRevealed</c> area stat when the next
 /// area instance is created. No code patches, no memory scans, no ImGui overlay.
 /// </summary>
@@ -86,8 +86,8 @@ public sealed class ZenMapClientMod : IClientMod, IDisposable
         context.Game.Lifecycle.AreaEntered += OnAreaEntered;
         context.Game.Lifecycle.AreaLeft += OnAreaLeft;
 
-        Log(FormattableString.Invariant($"MOD_LOAD ZenMap 1.0.0 client initialized (fullMapReveal={_settings.FullMapReveal}; NMOD settings sync + native server MapMinimapRevealed 1328 at instance creation)."));
-        context.Logger.Info("ZenMap 1.0.0 loaded: server MapMinimapRevealed instance-creation sync active.");
+        Log(FormattableString.Invariant($"MOD_LOAD ZenMap 1.0.1 client initialized (fullMapReveal={_settings.FullMapReveal}; NMOD settings sync + native server MapMinimapRevealed 1328 at instance creation)."));
+        context.Logger.Info("ZenMap 1.0.1 loaded: server MapMinimapRevealed instance-creation sync active.");
 
         SendSettingsToServer("Load");
 
@@ -266,7 +266,7 @@ public sealed class ZenMapClientMod : IClientMod, IDisposable
                 }
 
                 var sb = new StringBuilder();
-                sb.AppendLine("=== ZenMap 1.0.0 log ===");
+                sb.AppendLine("=== ZenMap 1.0.1 log ===");
                 sb.Append("resetReason: ").AppendLine(reason);
                 sb.Append("resetUtc: ").AppendLine(DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
                 sb.AppendLine("Format: compact log (max 30 lines / 4 KB), overwritten on mod load and area enter.");

@@ -1,9 +1,17 @@
-# ZenMap v1.0.0
+# ZenMap
 
-Native minimap quality-of-life mod for LocalExile 0.10.0-beta (client build 3.29.3d / 3.29.3c). ZenMap combines a server-side area stat hook with a lightweight client plugin (LECE SDK 1.9.x).
+Reveals the full area minimap layout automatically when you enter a zone. A lightweight quality-of-life companion for LocalExile.
 
-## Settings (Esc -> MODS)
+## Features
 
-- **Full Map Reveal** (default on): sets `Stat.MapMinimapRevealed` when a new non-town, non-hideout area instance is created, so the whole map layout is revealed on entry. Applies to the next opened area; enable it in town or hideout before opening a map.
+- Reveals the complete minimap layout on entering a new area.
+- Applies to the next area you open; enable it in town or hideout before opening a map.
+- Can be toggled in-game at any time without restarting.
 
-The setting applies from the in-game MODS menu; no game restart is required. Full Map Reveal only takes effect on newly created map instances.
+## Settings
+
+Open `Esc -> MODS` and select **ZenMap**.
+
+- **Full Map Reveal** - enables automatic minimap reveal. Changes take effect for newly opened areas.
+
+Towns and hideouts are unaffected.

@@ -8,6 +8,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>zenexile</AssemblyName>
     <RootNamespace>LocalExile.Mods.ZenExile</RootNamespace>
+    <Version>1.1.0</Version>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <_TargetFrameworkAttributeGenerated>true</_TargetFrameworkAttributeGenerated>
@@ -16,9 +17,14 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="..\mod.json" Link="mod.json" Condition="Exists('..\mod.json')" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\settings.json" Link="settings.json" Condition="Exists('..\settings.json')" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\README.md" Link="README.md" Condition="Exists('..\README.md')" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Remove="ZenExileClientMod.cs" />
+    <Compile Remove="Source\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="mod.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="settings.json" Condition="Exists('settings.json')" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="README.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

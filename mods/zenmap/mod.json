@@ -1,9 +1,9 @@
 {
   "id": "zenmap",
   "name": "ZenMap",
-  "description": "Native minimap quality-of-life mod: reveals the full map layout upon entering an area via the native server-side MapMinimapRevealed stat.",
+  "description": "Reveals the full area minimap layout automatically upon entering a zone, with an in-game toggle in Esc -> MODS.",
   "author": "Zen",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "compatibleClientVersions": [
     "0.10.0-beta"
   ],
@@ -24,7 +24,7 @@
     "rawAccess": false,
     "serverHalf": {
       "id": "zenmap",
-      "minVersion": "1.0.0",
+      "minVersion": "1.0.1",
       "supportsGracefulFallback": true,
       "channelName": "zenmap"
     }

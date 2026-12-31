@@ -11,22 +11,26 @@
     <Deterministic>true</Deterministic>
     <AssemblyName>ZenMap</AssemblyName>
     <RootNamespace>ZenMap.Server</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
 
-    <!-- Portable LocalExile root: set the LocalExileRoot MSBuild property or the LOCALEXILE_ROOT environment variable. -->
+    <!-- Portable LocalExile root: no drive letters or machine-specific folders.
+         Set the LocalExileRoot MSBuild property or the LOCALEXILE_ROOT environment variable
+         to the LocalExile server root containing app\ and Modules\Core\Game\bin\game.dll. -->
     <LocalExileRoot Condition="'$(LocalExileRoot)' == ''">$(LOCALEXILE_ROOT)</LocalExileRoot>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Remove="ZenMapClientMod.cs" />
+    <Compile Remove="Source\**\*.cs" />
+    <Compile Remove="_sdkbuild\**\*.cs" />
+    <Compile Remove="lib\**\*.cs" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\mod.json" Link="mod.json" Condition="Exists('..\mod.json')" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\settings.json" Link="settings.json" Condition="Exists('..\settings.json')" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\README.md" Link="README.md" Condition="Exists('..\README.md')" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="mod.json" Condition="Exists('mod.json')" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="settings.json" Condition="Exists('settings.json')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

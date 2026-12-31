@@ -1,205 +1,312 @@
 {
-  "version": 3,
-  "settings": {
-    "AutoOpen": {
-      "type": "group",
-      "label": "Auto-Open",
-      "settings": {
-        "AutoOpenEnabled": {
-          "type": "bool",
-          "default": true,
-          "label": "Auto-Open Doors & Chests",
-          "description": "Automatically opens nearby doors, barrels, urns, cocoons, normal chests, Blight chests (after encounter), Legion chests (after thaw), Abyssal Troves and Delve chests, dug Expedition chests when your character approaches within the Auto-Open Radius. Heist doors/chests, Incursion room doors, Labyrinth key doors, area transitions, portals, shrines, darkshrines, boss altars, Blight Pump, Ritual Altar, Ultimatum, Metamorph and Expedition Detonator are never auto-opened."
+    "version": 1,
+    "settings": {
+        "AutoOpen": {
+            "type": "group",
+            "label": "Auto-Open",
+            "settings": {
+                "AutoOpenEnabled": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Auto-Open Doors \u0026 Chests",
+                    "description": "Automatically opens nearby doors, barrels, urns, cocoons, normal chests, Blight chests (after encounter), Legion chests (after thaw), Abyssal Troves and Delve chests, dug Expedition chests when your character approaches within the Auto-Open Radius. Heist doors/chests, Incursion room doors, Labyrinth key doors, area transitions, portals, shrines, darkshrines, boss altars, Blight Pump, Ritual Altar, Ultimatum, Metamorph and Expedition Detonator are never auto-opened.",
+                    "applies": "now"
+                },
+                "AutoOpenRadius": {
+                    "type": "integer",
+                    "step": 1,
+                    "default": 45,
+                    "min": 5,
+                    "max": 200,
+                    "label": "Auto-Open Radius",
+                    "description": "Distance around your character within which objects are opened automatically, in cells.",
+                    "applies": "now"
+                },
+                "AutoOpenStrongboxes": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Auto-Open Strongboxes",
+                    "description": "When enabled, also opens strongboxes on approach. Disabled by default because strongboxes spawn guards and can be dangerous if opened unintentionally.",
+                    "applies": "now"
+                },
+                "AutoOpenEssences": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Auto-Open Essences",
+                    "description": "When enabled, quickly breaks open essence monoliths on approach (~100 ms per stage). Disabled by default.",
+                    "applies": "now"
+                }
+            }
         },
-        "AutoOpenRadius": {
-          "type": "number",
-          "default": 45,
-          "min": 5,
-          "max": 200,
-          "label": "Auto-Open Radius",
-          "description": "Distance around your character within which objects are opened automatically, in cells."
+        "CharacterVisuals": {
+            "type": "group",
+            "label": "Character \u0026 Visuals",
+            "settings": {
+                "FixedCharSize": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Fixed Character Size",
+                    "description": "Keeps the character model at 100% visual scale from all buff sources (Headhunter, Shrines, etc.) while preserving all AoE and aura radius bonuses. Never shrinks below 100%.",
+                    "applies": "now"
+                }
+            }
         },
-        "AutoOpenStrongboxes": {
-          "type": "bool",
-          "default": false,
-          "label": "Auto-Open Strongboxes",
-          "description": "When enabled, also opens strongboxes on approach. Disabled by default because strongboxes spawn guards and can be dangerous if opened unintentionally."
+        "LootVacuum": {
+            "type": "group",
+            "label": "Loot Vacuum to Stash",
+            "settings": {
+                "CurrencyVacuumEnabled": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Currency Vacuum to Stash",
+                    "description": "Automatically pulls nearby stackable currency into your stash (Currency Tab first, then general tabs with room), bypassing inventory.",
+                    "applies": "now"
+                },
+                "ModdedCurrencyToExpandedStash": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Modded Currency to Expanded Stash",
+                    "description": "When enabled, modded and overflow currency (from Forbidden Crafting, Unusual Items, or stacks beyond standard tab limits) is sent directly to the Expanded Currencies stash. Requires the Expanded Currencies mod.",
+                    "applies": "now"
+                },
+                "CurrencyVacuumRadius": {
+                    "type": "integer",
+                    "step": 1,
+                    "default": 60,
+                    "min": 5,
+                    "max": 200,
+                    "label": "Currency Vacuum Radius",
+                    "description": "Distance around your character within which currency is vacuumed, in cells.",
+                    "applies": "now"
+                },
+                "EssenceVacuum": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Essence Vacuum",
+                    "description": "Automatically pulls nearby essences and Remnant of Corruption into your Essence Tab, bypassing inventory.",
+                    "applies": "now"
+                },
+                "FragmentVacuum": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Fragment Vacuum",
+                    "description": "Automatically pulls nearby fragments, scarabs and invitations into your Fragment Tab, bypassing inventory.",
+                    "applies": "now"
+                },
+                "DelveVacuum": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Delve Vacuum",
+                    "description": "Automatically pulls nearby fossils and resonators into your Delve Tab, bypassing inventory.",
+                    "applies": "now"
+                },
+                "BlightVacuum": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Blight Vacuum",
+                    "description": "Automatically pulls nearby oils and oil extractors into your Blight Tab. Blighted maps are NOT vacuumed.",
+                    "applies": "now"
+                },
+                "DeliriumVacuum": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Delirium Vacuum",
+                    "description": "Automatically pulls nearby Delirium Orbs, Simulacrums and Simulacrum Splinters into your Delirium Tab, bypassing inventory. Delirious maps are NOT vacuumed.",
+                    "applies": "now"
+                },
+                "BreachVacuum": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Breach Vacuum",
+                    "description": "Automatically pulls nearby Wombgifts (Breach splinters) into your Breach Tab, bypassing inventory.",
+                    "applies": "now"
+                },
+                "UltimatumVacuum": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Ultimatum Vacuum",
+                    "description": "Automatically pulls nearby catalysts (except Inscribed Ultimatums) into your Ultimatum Tab, bypassing inventory.",
+                    "applies": "now"
+                },
+                "DivinationCardVacuum": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Divination Card Vacuum",
+                    "description": "Automatically pulls nearby divination cards into your Divination Tab, bypassing inventory.",
+                    "applies": "now"
+                }
+            }
         },
-        "AutoOpenEssences": {
-          "type": "bool",
-          "default": false,
-          "label": "Auto-Open Essences",
-          "description": "When enabled, quickly breaks open essence monoliths on approach (~100 ms per stage). Disabled by default."
+        "MapVacuumFilters": {
+            "type": "group",
+            "label": "Map Vacuum Filters",
+            "settings": {
+                "MapVacuumEnabled": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Map Vacuum to Stash",
+                    "description": "Automatically pulls nearby maps (T1-T17, Unique, Shaper/Elder/Conqueror/Synthesis) into your Map Tab only, bypassing inventory. Skips Blighted and Delirious maps.",
+                    "applies": "now"
+                },
+                "MapVacuumRadius": {
+                    "type": "integer",
+                    "step": 1,
+                    "default": 60,
+                    "min": 5,
+                    "max": 200,
+                    "label": "Map Vacuum Radius",
+                    "description": "Distance around your character within which maps are vacuumed, in cells.",
+                    "applies": "now"
+                },
+                "MapVacuumMinTier": {
+                    "type": "integer",
+                    "default": 1,
+                    "min": 1,
+                    "max": 17,
+                    "label": "Min Map Tier",
+                    "description": "Only vacuum maps at or above this tier (1-17).",
+                    "applies": "now"
+                },
+                "VacuumNormalMaps": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Vacuum Normal Maps",
+                    "description": "Vacuum clean normal (non-Magic, non-Rare, non-Unique) maps that pass the minimum map tier filter.",
+                    "applies": "now"
+                },
+                "VacuumCorruptedNormalMaps": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Vacuum Corrupted Normal Maps",
+                    "description": "Vacuum corrupted normal maps that pass the minimum map tier filter.",
+                    "applies": "now"
+                },
+                "VacuumMagicMaps": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Vacuum Magic Maps",
+                    "description": "Vacuum clean Magic maps that pass the minimum map tier filter.",
+                    "applies": "now"
+                },
+                "VacuumCorruptedMagicMaps": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Vacuum Corrupted Magic Maps",
+                    "description": "Vacuum corrupted Magic maps that pass the minimum map tier filter.",
+                    "applies": "now"
+                },
+                "VacuumRareMaps": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Vacuum Rare Maps",
+                    "description": "Vacuum clean Rare maps that pass the minimum map tier filter.",
+                    "applies": "now"
+                },
+                "VacuumCorruptedRareMaps": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Vacuum Corrupted Rare Maps",
+                    "description": "Vacuum corrupted Rare maps that pass the minimum map tier filter.",
+                    "applies": "now"
+                },
+                "VacuumUniqueMaps": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Vacuum Unique Maps",
+                    "description": "Vacuum clean Unique maps regardless of the minimum map tier filter.",
+                    "applies": "now"
+                },
+                "VacuumCorruptedUniqueMaps": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Vacuum Corrupted Unique Maps",
+                    "description": "Vacuum corrupted Unique maps regardless of the minimum map tier filter.",
+                    "applies": "now"
+                },
+                "VacuumNightmareMaps": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Vacuum Nightmare Maps",
+                    "description": "Vacuum clean Nightmare maps regardless of the minimum map tier filter.",
+                    "applies": "now"
+                },
+                "VacuumCorruptedNightmareMaps": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Vacuum Corrupted Nightmare Maps",
+                    "description": "Vacuum corrupted Nightmare maps regardless of the minimum map tier filter.",
+                    "applies": "now"
+                },
+                "VacuumGuardianMaps": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Vacuum Guardian/Boss Maps",
+                    "description": "Vacuum clean Guardian, Shaper, Elder, Conqueror, Synthesis and other boss maps regardless of the minimum map tier filter.",
+                    "applies": "now"
+                },
+                "VacuumCorruptedGuardianMaps": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "Vacuum Corrupted Guardian/Boss Maps",
+                    "description": "Vacuum corrupted Guardian, Shaper, Elder, Conqueror, Synthesis and other boss maps regardless of the minimum map tier filter.",
+                    "applies": "now"
+                }
+            }
+        },
+        "HeadhunterFilter": {
+            "type": "group",
+            "label": "Headhunter Mod Filter",
+            "settings": {
+                "HhNoShroudWalker": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "No Shroud Walker",
+                    "description": "Block Shroud Walker when stealing monster modifiers via Headhunter/Inspired Learning. Shroud Walker grants Phasing and movement speed on kill but can cause desync and unexpected teleportation; blocking it keeps your position stable and prevents accidental movement into danger.",
+                    "applies": "now"
+                },
+                "HhNoIcePrison": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "No Ice Prison",
+                    "description": "Block Ice Prison when stealing monster modifiers via Headhunter/Inspired Learning. Ice Prison encases you in ice on hit, immobilizing you completely for several seconds; blocking it prevents unwanted freezes during combat that can lead to death.",
+                    "applies": "now"
+                },
+                "HhNoTemporalBubble": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "No Temporal Bubble",
+                    "description": "Block Temporal Bubble when stealing monster modifiers via Headhunter/Inspired Learning. Temporal Bubble creates a dome that slows enemy action speed but also slows your own actions; blocking it keeps your combat pace unchanged and prevents self-slow.",
+                    "applies": "now"
+                },
+                "HhNoEchoist": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "No Echoist",
+                    "description": "Block Echoist when stealing monster modifiers via Headhunter/Inspired Learning. Echoist forces skills to repeat, which can lock your character into extra animations and disrupt movement.",
+                    "applies": "now"
+                },
+                "HhNoManaSiphoner": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "No Mana Siphoner",
+                    "description": "Block Mana Siphoner when stealing monster modifiers via Headhunter/Inspired Learning. Mana Siphoner drains your mana on hit; blocking it protects your mana pool from sudden depletion, keeping your skills usable.",
+                    "applies": "now"
+                },
+                "HhNoMagmaBarrier": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "No Magma Barrier",
+                    "description": "Block Magma Barrier when stealing monster modifiers via Headhunter/Inspired Learning. Magma Barrier creates burning ground under you; blocking it prevents standing in fire you did not intend to create, reducing accidental fire damage.",
+                    "applies": "now"
+                },
+                "HhNoTrickster": {
+                    "type": "bool",
+                    "default": false,
+                    "label": "No Trickster",
+                    "description": "Block Trickster when stealing monster modifiers via Headhunter/Inspired Learning. Trickster grants dodge and evasion but can interfere with precise positioning and movement; blocking it keeps your movement predictable and consistent.",
+                    "applies": "now"
+                }
+            }
         }
-      }
-    },
-    "CharacterVisuals": {
-      "type": "group",
-      "label": "Character & Visuals",
-      "settings": {
-        "FixedCharSize": {
-          "type": "bool",
-          "default": true,
-          "label": "Fixed Character Size",
-          "description": "Keeps the character model at 100% visual scale from all buff sources (Headhunter, Shrines, etc.) while preserving all AoE and aura radius bonuses. Never shrinks below 100%."
-        }
-      }
-    },
-    "LootVacuum": {
-      "type": "group",
-      "label": "Loot Vacuum to Stash",
-      "settings": {
-        "CurrencyVacuumEnabled": {
-          "type": "bool",
-          "default": true,
-          "label": "Currency Vacuum to Stash",
-          "description": "Automatically pulls nearby stackable currency into your stash (Currency Tab first, then general tabs with room), bypassing inventory."
-        },
-        "CurrencyVacuumRadius": {
-          "type": "number",
-          "default": 60,
-          "min": 5,
-          "max": 200,
-          "label": "Currency Vacuum Radius",
-          "description": "Distance around your character within which currency is vacuumed, in cells."
-        },
-        "MapVacuumEnabled": {
-          "type": "bool",
-          "default": true,
-          "label": "Map Vacuum to Stash",
-          "description": "Automatically pulls nearby maps (T1-T17, Unique, Shaper/Elder/Conqueror/Synthesis) into your Map Tab only, bypassing inventory. Skips Blighted and Delirious maps."
-        },
-        "MapVacuumRadius": {
-          "type": "number",
-          "default": 60,
-          "min": 5,
-          "max": 200,
-          "label": "Map Vacuum Radius",
-          "description": "Distance around your character within which maps are vacuumed, in cells."
-        },
-        "MapVacuumMinTier": {
-          "type": "integer",
-          "default": 1,
-          "min": 1,
-          "max": 17,
-          "label": "Min Map Tier",
-          "description": "Only vacuum maps at or above this tier (1-17)."
-        },
-        "MapVacuumUnique": {
-          "type": "bool",
-          "default": false,
-          "label": "Vacuum Unique Maps",
-          "description": "Vacuum unique maps (such as The Perandus Manor, Atoll of the Melt, etc.) regardless of the minimum tier filter."
-        },
-        "MapVacuumGuardian": {
-          "type": "bool",
-          "default": false,
-          "label": "Vacuum Guardian/Boss Maps",
-          "description": "Vacuum Shaper, Elder, Conqueror, Synthesis and other boss/guardian maps regardless of the minimum tier filter."
-        },
-        "ModdedCurrencyToExpandedStash": {
-          "type": "bool",
-          "default": false,
-          "label": "Modded Currency to Expanded Stash",
-          "description": "When enabled, modded and overflow currency (from Forbidden Crafting, Unusual Items, or stacks beyond standard tab limits) is sent directly to the Expanded Currencies stash. Requires the Expanded Currencies mod."
-        },
-        "EssenceVacuum": {
-          "type": "bool",
-          "default": false,
-          "label": "Essence Vacuum",
-          "description": "Automatically pulls nearby essences and Remnant of Corruption into your Essence Tab, bypassing inventory."
-        },
-        "FragmentVacuum": {
-          "type": "bool",
-          "default": false,
-          "label": "Fragment Vacuum",
-          "description": "Automatically pulls nearby fragments, scarabs and invitations into your Fragment Tab, bypassing inventory."
-        },
-        "DelveVacuum": {
-          "type": "bool",
-          "default": false,
-          "label": "Delve Vacuum",
-          "description": "Automatically pulls nearby fossils and resonators into your Delve Tab, bypassing inventory."
-        },
-        "BlightVacuum": {
-          "type": "bool",
-          "default": false,
-          "label": "Blight Vacuum",
-          "description": "Automatically pulls nearby oils and oil extractors into your Blight Tab. Blighted maps are NOT vacuumed."
-        },
-        "DeliriumVacuum": {
-          "type": "bool",
-          "default": false,
-          "label": "Delirium Vacuum",
-          "description": "Automatically pulls nearby Delirium Orbs, Simulacrums and Simulacrum Splinters into your Delirium Tab, bypassing inventory. Delirious maps are NOT vacuumed."
-        },
-        "BreachVacuum": {
-          "type": "bool",
-          "default": false,
-          "label": "Breach Vacuum",
-          "description": "Automatically pulls nearby Wombgifts (Breach splinters) into your Breach Tab, bypassing inventory."
-        },
-        "UltimatumVacuum": {
-          "type": "bool",
-          "default": false,
-          "label": "Ultimatum Vacuum",
-          "description": "Automatically pulls nearby catalysts (except Inscribed Ultimatums) into your Ultimatum Tab, bypassing inventory."
-        },
-        "DivinationCardVacuum": {
-          "type": "bool",
-          "default": false,
-          "label": "Divination Card Vacuum",
-          "description": "Automatically pulls nearby divination cards into your Divination Tab, bypassing inventory."
-        }
-      }
-    },
-    "HeadhunterFilter": {
-      "type": "group",
-      "label": "Headhunter Mod Filter",
-      "settings": {
-        "HhNoShroudWalker": {
-          "type": "bool",
-          "default": true,
-          "label": "No Shroud Walker",
-          "description": "Block Shroud Walker when stealing monster modifiers via Headhunter/Inspired Learning. Shroud Walker grants Phasing and movement speed on kill but can cause desync and unexpected teleportation; blocking it keeps your position stable and prevents accidental movement into danger."
-        },
-        "HhNoIcePrison": {
-          "type": "bool",
-          "default": true,
-          "label": "No Ice Prison",
-          "description": "Block Ice Prison when stealing monster modifiers via Headhunter/Inspired Learning. Ice Prison encases you in ice on hit, immobilizing you completely for several seconds; blocking it prevents unwanted freezes during combat that can lead to death."
-        },
-        "HhNoTemporalBubble": {
-          "type": "bool",
-          "default": false,
-          "label": "No Temporal Bubble",
-          "description": "Block Temporal Bubble when stealing monster modifiers via Headhunter/Inspired Learning. Temporal Bubble creates a dome that slows enemy action speed but also slows your own actions; blocking it keeps your combat pace unchanged and prevents self-slow."
-        },
-        "HhNoEchoist": {
-          "type": "bool",
-          "default": false,
-          "label": "No Echoist",
-          "description": "Block Echoist when stealing monster modifiers via Headhunter/Inspired Learning. Echoist forces skills to repeat, which can lock your character into extra animations and disrupt movement."
-        },
-        "HhNoManaSiphoner": {
-          "type": "bool",
-          "default": false,
-          "label": "No Mana Siphoner",
-          "description": "Block Mana Siphoner when stealing monster modifiers via Headhunter/Inspired Learning. Mana Siphoner drains your mana on hit; blocking it protects your mana pool from sudden depletion, keeping your skills usable."
-        },
-        "HhNoMagmaBarrier": {
-          "type": "bool",
-          "default": false,
-          "label": "No Magma Barrier",
-          "description": "Block Magma Barrier when stealing monster modifiers via Headhunter/Inspired Learning. Magma Barrier creates burning ground under you; blocking it prevents standing in fire you did not intend to create, reducing accidental fire damage."
-        },
-        "HhNoTrickster": {
-          "type": "bool",
-          "default": false,
-          "label": "No Trickster",
-          "description": "Block Trickster when stealing monster modifiers via Headhunter/Inspired Learning. Trickster grants dodge and evasion but can interfere with precise positioning and movement; blocking it keeps your movement predictable and consistent."
-        }
-      }
     }
-  }
 }
