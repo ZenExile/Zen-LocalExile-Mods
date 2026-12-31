@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -75,7 +77,7 @@ public sealed class ZenExileSettings
     [JsonPropertyName("HeadhunterFilter")] public ZenExileHeadhunterFilterGroup HeadhunterFilter { get; set; } = new();
 }
 
-// LECE ModSettingsService infers the Mod Settings schema from this POCO (keys from JsonPropertyName). Flat flat "Group.Option" keys match user-settings.json; no settings.json file on disk is required.
+// LECE ModSettingsService and this POCO share Group.Option keys; the embedded settings.json supplies the grouped schema while this class remains the typed value container and fallback.
 public sealed class ZenExileLceSettings
 {
     [JsonPropertyName("AutoOpen.AutoOpenEnabled")] public bool AutoOpenEnabled { get; set; } = false;
@@ -122,7 +124,7 @@ public sealed class ZenExileLceSettings
         AutoOpen = new ZenExileAutoOpenGroup
         {
             AutoOpenEnabled = AutoOpenEnabled,
-            AutoOpenRadius = AutoOpenRadius,
+            AutoOpenRadius = Math.Clamp(AutoOpenRadius, 5, 200),
             AutoOpenStrongboxes = AutoOpenStrongboxes,
             AutoOpenEssences = AutoOpenEssences,
         },
@@ -131,7 +133,7 @@ public sealed class ZenExileLceSettings
         {
             CurrencyVacuumEnabled = CurrencyVacuumEnabled,
             ModdedCurrencyToExpandedStash = ModdedCurrencyToExpandedStash,
-            CurrencyVacuumRadius = CurrencyVacuumRadius,
+            CurrencyVacuumRadius = Math.Clamp(CurrencyVacuumRadius, 5, 200),
             EssenceVacuum = EssenceVacuum,
             FragmentVacuum = FragmentVacuum,
             DelveVacuum = DelveVacuum,
@@ -144,8 +146,8 @@ public sealed class ZenExileLceSettings
         MapVacuumFilters = new ZenExileMapVacuumFiltersGroup
         {
             MapVacuumEnabled = MapVacuumEnabled,
-            MapVacuumRadius = MapVacuumRadius,
-            MapVacuumMinTier = MapVacuumMinTier,
+            MapVacuumRadius = Math.Clamp(MapVacuumRadius, 5, 200),
+            MapVacuumMinTier = Math.Clamp(MapVacuumMinTier, 1, 17),
             VacuumNormalMaps = VacuumNormalMaps,
             VacuumCorruptedNormalMaps = VacuumCorruptedNormalMaps,
             VacuumMagicMaps = VacuumMagicMaps,
@@ -180,6 +182,64 @@ public sealed record ZenExileSettingsSync(
     ZenExileHeadhunterFilterGroup HeadhunterFilter);
 
 public sealed record ZenExileSyncAck(bool Applied, string? Character, string? AreaId);
+
+internal static class ZenExileEmbeddedSettings
+{
+    private const string SchemaFileName = "settings.json";
+    private const string ResourceSuffix = ".settings.json";
+
+#pragma warning disable CA2255
+    [ModuleInitializer]
+    internal static void Initialize()
+    {
+        try
+        {
+            string directory = Path.GetDirectoryName(typeof(ZenExileEmbeddedSettings).Assembly.Location) ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(directory)) EnsureSchemaFile(directory);
+        }
+        catch { }
+    }
+#pragma warning restore CA2255
+
+    internal static void EnsureSchemaFile(string modDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(modDirectory)) return;
+        var assembly = typeof(ZenExileEmbeddedSettings).Assembly;
+        string? resourceName = null;
+        foreach (string candidate in assembly.GetManifestResourceNames())
+        {
+            if (candidate.EndsWith(ResourceSuffix, StringComparison.OrdinalIgnoreCase)) { resourceName = candidate; break; }
+        }
+        if (resourceName is null) return;
+        using Stream? stream = assembly.GetManifestResourceStream(resourceName);
+        if (stream is null) return;
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        string json = reader.ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        Directory.CreateDirectory(modDirectory);
+        string target = Path.Combine(modDirectory, SchemaFileName);
+        string temp = target + ".tmp." + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+        File.WriteAllText(temp, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        File.Move(temp, target, overwrite: true);
+    }
+
+    internal static void TryReloadSchema(IClientContext context)
+    {
+        try
+        {
+            object service = context.Settings;
+            MethodInfo? reload = service.GetType().GetMethod(
+                "LoadSchemaFromDisk",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                binder: null,
+                types: new[] { typeof(string) },
+                modifiers: null);
+            if (reload is null) return;
+            string title = service.GetType().GetProperty("ModId")?.GetValue(service) as string ?? "ZenExile";
+            reload.Invoke(service, new object?[] { title });
+        }
+        catch { }
+    }
+}
 
 public sealed class ZenExileClientMod : IClientMod, IDisposable
 {
@@ -218,6 +278,9 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
         try { Directory.CreateDirectory(context.ModDataDirectory); }
         catch (Exception ex) { context.Logger.Warn($"ZenExile could not create data directory '{context.ModDataDirectory}': {ex.Message}"); }
 
+        try { ZenExileEmbeddedSettings.EnsureSchemaFile(context.ModDirectory); }
+        catch (Exception ex) { context.Logger.Warn($"ZenExile could not write embedded settings.json to '{context.ModDirectory}': {ex.Message}"); }
+        ZenExileEmbeddedSettings.TryReloadSchema(context);
         ResetLog("mod load");
         ReloadSettings("Load");
 

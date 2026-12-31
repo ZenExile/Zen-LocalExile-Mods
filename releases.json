@@ -1,6 +1,6 @@
 {
     "version":  1,
-    "generatedUtc":  "2026-12-31T16:39:37Z",
+    "generatedUtc":  "2026-12-31T16:56:55Z",
     "repository":  "ZenExile/Zen-LocalExile-Mods",
     "repositoryId":  0,
     "ownerId":  0,
@@ -15,10 +15,10 @@
                          "releaseId":  0,
                          "assetId":  0,
                          "zipName":  "zenexile-1.1.0.zip",
-                         "zipBytes":  124343,
-                         "sha256":  "adb0761b7b740610ff200c6580812c114db158e63f2752cf59c4872eba34fd0f",
+                         "zipBytes":  126713,
+                         "sha256":  "57b311c0b477d04337d7476a2390612a952fa4be1b7363658a1bcfac30620799",
                          "publishedUtc":  "2026-12-31T13:42:16Z",
-                         "notes":  "ZenExile 1.1.0: unified QoL suite with configurable auto-open (including mechanic and Expedition chests), character size, loot/map vacuum to stash, Headhunter mod filter, and in-game settings. Install with Waypoint; manual targets: Mods/Binaries/zenexile/ and Client/Mods/zenexile/.",
+                         "notes":  "ZenExile 1.1.0: unified QoL suite with configurable auto-open (including mechanic and Expedition chests), character size, loot/map vacuum to stash, Headhunter mod filter, and in-game settings. Fixes pickup/routing of all Expanded Currencies modded currency (including Forbidden Orb of Siphoning) and restores the grouped settings schema with sliders from an embedded settings.json. Install with Waypoint; manual targets: Mods/Binaries/zenexile/ and Client/Mods/zenexile/.",
                          "downloadCount":  0
                      },
                      {

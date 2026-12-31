@@ -4496,9 +4496,9 @@ public sealed class ZenExileMod : IMod, IDisposable
             bool standardClassItem = string.Equals(type.Class, "StackableCurrency", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(type.Class, "DivinationCard", StringComparison.OrdinalIgnoreCase)
                 || HasDedicatedProfileTab(type, lying.Item) || LooksLikeMapItem(type, lying.Item);
-            bool moddedExpandedProbe = s.LootVacuum.ModdedCurrencyToExpandedStash && expandedCandidate && moddedExpandedItem;
+            bool moddedExpandedProbe = s.LootVacuum.ModdedCurrencyToExpandedStash && expandedCandidate;
             bool expandedProbe = !want && expandedCandidate
-                && (moddedExpandedItem || (!standardClassItem && (ResolveExpandedDeposit() || moddedExpandedProbe)));
+                && (moddedExpandedItem || moddedExpandedProbe || (!standardClassItem && ResolveExpandedDeposit()));
             if (!want && !expandedProbe) continue;
 
             // Maps use MapVacuumRadius; every other affinity category uses CurrencyVacuumRadius.
@@ -4522,11 +4522,11 @@ public sealed class ZenExileMod : IMod, IDisposable
             bool moddedExpandedItem = IsModdedExpandedCurrency(type, lying.Item);
             bool moddedExpanded = !isMap
                 && s.LootVacuum.ModdedCurrencyToExpandedStash
-                && expandedCandidate && moddedExpandedItem;
+                && expandedCandidate;
             // Standard currency/scarabs/essences/cards must go to their profile/affinity tabs first.
             // Only true modded/expanded-routed items (or category-less custom stacks) probe ExpandedCurrencies.
             bool expandedRoute = !isMap && expandedAvailable && expandedCandidate
-                && (moddedExpandedItem || category is null);
+                && (moddedExpandedItem || moddedExpanded || category is null);
             bool expandedTried = expandedRoute;
             string itemName = !string.IsNullOrWhiteSpace(type.Name) ? type.Name : type.Id;
             string notifyKey = string.IsNullOrEmpty(type.Id) ? itemName : type.Id;
@@ -4965,7 +4965,8 @@ public sealed class ZenExileMod : IMod, IDisposable
             return corrupted ? s.MapVacuumFilters.VacuumCorruptedUniqueMaps : s.MapVacuumFilters.VacuumUniqueMaps;
 
         int tier = MapTierOf(player, type, item);
-        if (tier < 1 || tier < s.MapVacuumFilters.MapVacuumMinTier || tier > 17) return false;
+        int minTier = Math.Clamp(s.MapVacuumFilters.MapVacuumMinTier, 1, 17);
+        if (tier < 1 || tier < minTier || tier > 17) return false;
         if (item.Rarity == ItemRarity.Magic)
             return corrupted ? s.MapVacuumFilters.VacuumCorruptedMagicMaps : s.MapVacuumFilters.VacuumMagicMaps;
         if (item.Rarity == ItemRarity.Rare)
@@ -5274,7 +5275,11 @@ public sealed class ZenExileMod : IMod, IDisposable
             if (string.IsNullOrEmpty(text)) return false;
             return text.Contains("ForbiddenCraft", StringComparison.OrdinalIgnoreCase)
                 || text.Contains("Forbidden Craft", StringComparison.OrdinalIgnoreCase)
-                || text.Contains("Forbidden_Craft", StringComparison.OrdinalIgnoreCase);
+                || text.Contains("Forbidden_Craft", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("ForbiddenOrb", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Forbidden Orb", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Forbidden_Orb", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Siphoning", StringComparison.OrdinalIgnoreCase);
         }
         if (Matches(type.Id) || Matches(type.Name)) return true;
         foreach (var component in type.Components)
@@ -5311,7 +5316,15 @@ public sealed class ZenExileMod : IMod, IDisposable
                 || text.Contains("Omen", StringComparison.OrdinalIgnoreCase)
                 || text.Contains("Ducat", StringComparison.OrdinalIgnoreCase)
                 || text.Contains("Barya", StringComparison.OrdinalIgnoreCase)
-                || text.Contains("Siphoning", StringComparison.OrdinalIgnoreCase);
+                || text.Contains("Siphoning", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("ForbiddenOrb", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Forbidden Orb", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Forbidden_Orb", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Report", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Special", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("ModOrb", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Mod Orb", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("MOD ORBS", StringComparison.OrdinalIgnoreCase);
         }
         if (HasExpandedToken(type.Id) || HasExpandedToken(type.Name)) return true;
         foreach (var component in type.Components)
@@ -5338,6 +5351,7 @@ public sealed class ZenExileMod : IMod, IDisposable
         // Modded/Expanded currencies may use classes like Relic that the generic equipment blacklist
         // rejects; let tryDepositItem decide for explicit modded metadata before those filters.
         if (moddedMetadata) return true;
+        if (IsModdedExpandedCurrency(type, item)) return true;
         if (IsEquipmentItem(type)) return false;
         if (IsLootVacuumHardExcluded(type)) return false;
         // Universal delegate-driven routing: with ModdedCurrencyToExpandedStash enabled, every item
@@ -5355,11 +5369,18 @@ public sealed class ZenExileMod : IMod, IDisposable
                 || text.Contains("ReflectingMist", StringComparison.OrdinalIgnoreCase)
                 || text.Contains("Reflecting Mist", StringComparison.OrdinalIgnoreCase)
                 || text.Contains("Tattoo", StringComparison.OrdinalIgnoreCase)
-                || text.Contains("Omen", StringComparison.OrdinalIgnoreCase));
+                || text.Contains("Omen", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Rune", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Report", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("ForbiddenOrb", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Forbidden Orb", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("Siphoning", StringComparison.OrdinalIgnoreCase));
         if (type.Class == "StackableCurrency"
             || (type.Class?.Contains("Currency", StringComparison.OrdinalIgnoreCase) ?? false)
             || (type.Class?.Contains("Tattoo", StringComparison.OrdinalIgnoreCase) ?? false)
-            || (type.Class?.Contains("Omen", StringComparison.OrdinalIgnoreCase) ?? false))
+            || (type.Class?.Contains("Omen", StringComparison.OrdinalIgnoreCase) ?? false)
+            || (type.Class?.Contains("Rune", StringComparison.OrdinalIgnoreCase) ?? false)
+            || (type.Class?.Contains("Report", StringComparison.OrdinalIgnoreCase) ?? false))
             return true;
         if (HasCurrencyMetadata(type.Id) || HasCurrencyMetadata(type.Name)) return true;
         foreach (var component in type.Components)
@@ -5575,8 +5596,9 @@ public sealed class ZenExileMod : IMod, IDisposable
 
         bool preferExpanded = left > 0
             && Settings().LootVacuum.ModdedCurrencyToExpandedStash
-            && IsModdedExpandedCurrency(type, live.Item);
-        bool expandedEligible = (preferExpanded || (expandedAvailable && IsModdedExpandedCurrency(type, live.Item)))
+            && IsExpandedCurrencyCandidate(type, live.Item);
+        bool expandedEligible = (preferExpanded || (expandedAvailable
+                && (IsModdedExpandedCurrency(type, live.Item) || (Settings().LootVacuum.ModdedCurrencyToExpandedStash && IsExpandedCurrencyCandidate(type, live.Item)))))
             && left > 0 && !LooksLikeMapItem(type, live.Item);
         if (expandedEligible)
         {

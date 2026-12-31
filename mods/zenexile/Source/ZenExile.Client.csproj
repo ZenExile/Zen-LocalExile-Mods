@@ -33,6 +33,7 @@
 
   <ItemGroup>
     <None Include="mod.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="settings.json" />
   </ItemGroup>
 
   <ItemGroup>

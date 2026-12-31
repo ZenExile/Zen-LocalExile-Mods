@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "title": "ZenExile",
+  "settings": {
+    "AutoOpen": {
+      "type": "group",
+      "label": "Auto Open",
+      "settings": {
+        "AutoOpenEnabled": { "type": "bool", "label": "Enable Auto Open", "description": "Automatically open nearby doors, chests, strongboxes and essences.", "default": false },
+        "AutoOpenRadius": { "type": "range", "of": "integer", "label": "Auto Open Radius", "description": "Interaction radius for auto-open.", "default": 45, "min": 5, "max": 200, "step": 1, "unit": "tiles" },
+        "AutoOpenStrongboxes": { "type": "bool", "label": "Auto Open Strongboxes", "description": "Open strongboxes on approach.", "default": false },
+        "AutoOpenEssences": { "type": "bool", "label": "Auto Open Essences", "description": "Open essence monsters on approach.", "default": false }
+      }
+    },
+    "CharacterVisuals": {
+      "type": "group",
+      "label": "Character Visuals",
+      "settings": {
+        "FixedCharSize": { "type": "bool", "label": "Fixed Character Size", "description": "Keep a fixed character size regardless of camera zoom.", "default": false }
+      }
+    },
+    "LootVacuum": {
+      "type": "group",
+      "label": "Loot Vacuum",
+      "settings": {
+        "CurrencyVacuumEnabled": { "type": "bool", "label": "Enable Currency Vacuum", "description": "Vacuum currency and supported loot into stash tabs.", "default": false },
+        "ModdedCurrencyToExpandedStash": { "type": "bool", "label": "Modded Currency To Expanded Stash", "description": "Send modded and Expanded Currencies items to the Expanded Currencies stash.", "default": false },
+        "CurrencyVacuumRadius": { "type": "range", "of": "integer", "label": "Currency Vacuum Radius", "description": "Vacuum radius for currency and non-map loot.", "default": 60, "min": 5, "max": 200, "step": 1, "unit": "tiles" },
+        "EssenceVacuum": { "type": "bool", "label": "Essence Vacuum", "description": "Vacuum essences.", "default": false },
+        "FragmentVacuum": { "type": "bool", "label": "Fragment Vacuum", "description": "Vacuum fragments, scarabs and invitations.", "default": false },
+        "DelveVacuum": { "type": "bool", "label": "Delve Vacuum", "description": "Vacuum fossils and resonators.", "default": false },
+        "BlightVacuum": { "type": "bool", "label": "Blight Vacuum", "description": "Vacuum oils and extractors.", "default": false },
+        "DeliriumVacuum": { "type": "bool", "label": "Delirium Vacuum", "description": "Vacuum delirium items.", "default": false },
+        "BreachVacuum": { "type": "bool", "label": "Breach Vacuum", "description": "Vacuum breach items.", "default": false },
+        "UltimatumVacuum": { "type": "bool", "label": "Ultimatum Vacuum", "description": "Vacuum catalysts.", "default": false },
+        "DivinationCardVacuum": { "type": "bool", "label": "Divination Card Vacuum", "description": "Vacuum divination cards.", "default": false }
+      }
+    },
+    "MapVacuumFilters": {
+      "type": "group",
+      "label": "Map Vacuum Filters",
+      "settings": {
+        "MapVacuumEnabled": { "type": "bool", "label": "Enable Map Vacuum", "description": "Vacuum eligible maps into the map stash tab.", "default": false },
+        "MapVacuumRadius": { "type": "range", "of": "integer", "label": "Map Vacuum Radius", "description": "Vacuum radius for maps.", "default": 60, "min": 5, "max": 200, "step": 1, "unit": "tiles" },
+        "MapVacuumMinTier": { "type": "range", "of": "integer", "label": "Minimum Map Tier", "description": "Lowest map tier eligible for vacuum.", "default": 1, "min": 1, "max": 17, "step": 1 },
+        "VacuumNormalMaps": { "type": "bool", "label": "Vacuum Normal Maps", "description": "Vacuum normal maps.", "default": false },
+        "VacuumCorruptedNormalMaps": { "type": "bool", "label": "Vacuum Corrupted Normal Maps", "description": "Vacuum corrupted normal maps.", "default": false },
+        "VacuumMagicMaps": { "type": "bool", "label": "Vacuum Magic Maps", "description": "Vacuum magic maps.", "default": false },
+        "VacuumCorruptedMagicMaps": { "type": "bool", "label": "Vacuum Corrupted Magic Maps", "description": "Vacuum corrupted magic maps.", "default": false },
+        "VacuumRareMaps": { "type": "bool", "label": "Vacuum Rare Maps", "description": "Vacuum rare maps.", "default": false },
+        "VacuumCorruptedRareMaps": { "type": "bool", "label": "Vacuum Corrupted Rare Maps", "description": "Vacuum corrupted rare maps.", "default": false },
+        "VacuumUniqueMaps": { "type": "bool", "label": "Vacuum Unique Maps", "description": "Vacuum unique maps.", "default": false },
+        "VacuumCorruptedUniqueMaps": { "type": "bool", "label": "Vacuum Corrupted Unique Maps", "description": "Vacuum corrupted unique maps.", "default": false },
+        "VacuumNightmareMaps": { "type": "bool", "label": "Vacuum Nightmare Maps", "description": "Vacuum nightmare maps.", "default": false },
+        "VacuumCorruptedNightmareMaps": { "type": "bool", "label": "Vacuum Corrupted Nightmare Maps", "description": "Vacuum corrupted nightmare maps.", "default": false },
+        "VacuumGuardianMaps": { "type": "bool", "label": "Vacuum Guardian Maps", "description": "Vacuum guardian maps.", "default": false },
+        "VacuumCorruptedGuardianMaps": { "type": "bool", "label": "Vacuum Corrupted Guardian Maps", "description": "Vacuum corrupted guardian maps.", "default": false }
+      }
+    },
+    "HeadhunterFilter": {
+      "type": "group",
+      "label": "Headhunter Filter",
+      "settings": {
+        "HhNoShroudWalker": { "type": "bool", "label": "Block Shroud Walker", "description": "Exclude Shroud Walker from stolen Headhunter mods.", "default": false },
+        "HhNoIcePrison": { "type": "bool", "label": "Block Ice Prison", "description": "Exclude Ice Prison from stolen Headhunter mods.", "default": false },
+        "HhNoTemporalBubble": { "type": "bool", "label": "Block Temporal Bubble", "description": "Exclude Temporal Bubble from stolen Headhunter mods.", "default": false },
+        "HhNoEchoist": { "type": "bool", "label": "Block Echoist", "description": "Exclude Echoist from stolen Headhunter mods.", "default": false },
+        "HhNoManaSiphoner": { "type": "bool", "label": "Block Mana Siphoner", "description": "Exclude Mana Siphoner from stolen Headhunter mods.", "default": false },
+        "HhNoMagmaBarrier": { "type": "bool", "label": "Block Magma Barrier", "description": "Exclude Magma Barrier from stolen Headhunter mods.", "default": false },
+        "HhNoTrickster": { "type": "bool", "label": "Block Trickster", "description": "Exclude Trickster from stolen Headhunter mods.", "default": false }
+      }
+    }
+  }
+}
