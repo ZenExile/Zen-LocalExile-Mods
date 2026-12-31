@@ -1,36 +1,38 @@
 {
-    "id":  "zenmap",
-    "name":  "ZenMap",
-    "description":  "Reveals the full area minimap layout automatically upon entering a zone, with an in-game toggle in Esc -\u003e MODS.",
-    "author":  "Zen",
-    "version":  "1.0.1",
-    "compatibleClientVersions":  [
-                                     "0.10.0-beta"
-                                 ],
-    "kind":  "feature",
-    "depends":  [
-                    "Game"
-                ],
-    "nativeClient":  {
-                         "required":  false,
-                         "sdkVersionRange":  "\u003e=1.9.0 \u003c2.0.0",
-                         "supportedBuilds":  [
-                                                 "3.29.3d",
-                                                 "3.29.3c"
-                                             ],
-                         "assembly":  "ZenMap.Client.dll",
-                         "overlays":  [
-                                          "mods/zenmap/settings.json"
-                                      ],
-                         "replaces":  [
-
-                                      ],
-                         "rawAccess":  false,
-                         "serverHalf":  {
-                                            "id":  "zenmap",
-                                            "minVersion":  "1.0.1",
-                                            "supportsGracefulFallback":  true,
-                                            "channelName":  "zenmap"
-                                        }
-                     }
+  "id": "zenmap",
+  "name": "ZenMap",
+  "description": "Reveals the full area minimap layout automatically upon entering a zone, with an in-game toggle in Esc -> MODS.",
+  "author": "Zen",
+  "version": "1.0.1",
+  "compatibleClientVersions": [
+    "0.10.0-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "assembly": "ZenMap.dll",
+  "overlays": [
+    "mods/zenmap/settings.json"
+  ],
+  "nativeClient": {
+    "required": false,
+    "sdkVersionRange": ">=1.9.0 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d",
+      "3.29.3c"
+    ],
+    "assembly": "ZenMap.Client.dll",
+    "overlays": [
+      "mods/zenmap/settings.json"
+    ],
+    "replaces": [],
+    "rawAccess": false,
+    "serverHalf": {
+      "id": "zenmap",
+      "minVersion": "1.0.1",
+      "supportsGracefulFallback": true,
+      "channelName": "zenmap"
+    }
+  }
 }
