@@ -15,8 +15,8 @@
                          "releaseId":  0,
                          "assetId":  0,
                          "zipName":  "zenexile-1.1.0.zip",
-                         "zipBytes":  127865,
-                         "sha256":  "9e031936b4810bdb251f372f19c31ebb32154d06679a2493fb5c2b12a7d39e3a",
+                         "zipBytes":  128065,
+                         "sha256":  "2fbc0ff66cef6d216d2c88ef70dad689e98c32cc3354e79775536002098795ad",
                          "publishedUtc":  "2026-12-31T13:42:16Z",
                          "notes":  "ZenExile 1.1.0: unified QoL suite with configurable auto-open (including mechanic and Expedition chests), character size, loot/map vacuum to stash, Headhunter mod filter, and in-game settings. Install with Waypoint; manual targets: Mods/Binaries/zenexile/ and Client/Mods/zenexile/.",
                          "downloadCount":  0
