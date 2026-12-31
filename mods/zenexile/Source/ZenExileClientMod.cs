@@ -75,7 +75,7 @@ public sealed class ZenExileSettings
     [JsonPropertyName("HeadhunterFilter")] public ZenExileHeadhunterFilterGroup HeadhunterFilter { get; set; } = new();
 }
 
-// LECE stores user-settings.json as flat "Group.Option" keys. Keep this DTO 1:1 with settings.json.
+// LECE ModSettingsService infers the Mod Settings schema from this POCO (keys from JsonPropertyName). Flat flat "Group.Option" keys match user-settings.json; no settings.json file on disk is required.
 public sealed class ZenExileLceSettings
 {
     [JsonPropertyName("AutoOpen.AutoOpenEnabled")] public bool AutoOpenEnabled { get; set; } = false;
@@ -203,12 +203,10 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
     private string _settingsSnapshot = string.Empty;
     private string? _lastSentSnapshot;
     private string? _lastSyncError;
-    private string? _settingsFilePath;
-    private DateTime _settingsFileStampUtc;
-    private long _settingsFileLength = -1;
     private string? _logPath;
     private bool _fileLoggingAvailable;
     private volatile bool _unloading;
+
 
     public void Load(IClientContext context)
     {
@@ -217,7 +215,6 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
         _unloading = false;
         _fileLoggingAvailable = false;
         _logPath = Path.Combine(context.ModDataDirectory, LogFileName);
-        _settingsFilePath = Path.Combine(context.ModDataDirectory, "user-settings.json");
         try { Directory.CreateDirectory(context.ModDataDirectory); }
         catch (Exception ex) { context.Logger.Warn($"ZenExile could not create data directory '{context.ModDataDirectory}': {ex.Message}"); }
 
@@ -233,7 +230,7 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
         _pollTimer = new Timer(_ => PollSettingsSnapshot(), null, 1000, 1000);
 
         Log(FormattableString.Invariant($"MOD_LOAD ZenExile 1.1.0 client initialized: {Describe(_settings)}"));
-        context.Logger.Info("ZenExile 1.1.0 loaded: live NMOD settings sync active (direct LECE user-settings.json watch + 1s snapshot poll).");
+        context.Logger.Info("ZenExile 1.1.0 loaded: live NMOD settings sync active (native SDK typed settings schema + Changed watch + 1s snapshot poll).");
         SendSettingsToServer("Load");
     }
 
@@ -287,23 +284,15 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
     {
         if (_context is not { } ctx) return false;
         ZenExileSettings loaded;
-        if (TryReadSettingsFile(out ZenExileLceSettings? fileSettings))
+        try
         {
-            if (fileSettings is null) return false;
-            loaded = fileSettings.ToSettings();
+            ZenExileLceSettings lce = ctx.Settings.Load<ZenExileLceSettings>() ?? new ZenExileLceSettings();
+            loaded = lce.ToSettings();
         }
-        else
+        catch (Exception ex)
         {
-            try
-            {
-                ZenExileLceSettings lce = ctx.Settings.Load<ZenExileLceSettings>() ?? new ZenExileLceSettings();
-                loaded = lce.ToSettings();
-            }
-            catch (Exception ex)
-            {
-                Log(FormattableString.Invariant($"SETTINGS_CHANGED reason='{reason}' error='load failed: {ex}'"));
-                return false;
-            }
+            Log(FormattableString.Invariant($"SETTINGS_CHANGED reason=\x27{reason}\x27 error=\x27load failed: {ex}\x27"));
+            return false;
         }
         string snapshot = JsonSerializer.Serialize(loaded);
         lock (_settingsLock)
@@ -312,36 +301,8 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
             _settings = loaded;
             _settingsSnapshot = snapshot;
         }
-        Log(FormattableString.Invariant($"SETTINGS_CHANGED reason='{reason}' {Describe(loaded)}"));
+        Log(FormattableString.Invariant($"SETTINGS_CHANGED reason=\x27{reason}\x27 {Describe(loaded)}"));
         return true;
-    }
-
-    // LECE's Context.Settings.Load<T>() can return cached values after Esc -> MODS. The flat
-    // user-settings.json in ModDataDirectory is authoritative, so poll its stamp/content directly.
-    private bool TryReadSettingsFile(out ZenExileLceSettings? settings)
-    {
-        settings = null;
-        string? path = _settingsFilePath;
-        if (string.IsNullOrEmpty(path) || !File.Exists(path)) return false;
-        try
-        {
-            var info = new FileInfo(path);
-            DateTime stamp = info.LastWriteTimeUtc;
-            long length = info.Length;
-            if (stamp == _settingsFileStampUtc && length == _settingsFileLength) return true;
-            string json = File.ReadAllText(path, Encoding.UTF8);
-            ZenExileLceSettings? parsed = JsonSerializer.Deserialize<ZenExileLceSettings>(json);
-            if (parsed is null) return true;
-            _settingsFileStampUtc = stamp;
-            _settingsFileLength = length;
-            settings = parsed;
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Log(FormattableString.Invariant($"SETTINGS_FILE error='read failed: {ex.GetType().Name}: {ex.Message}'"));
-            return true;
-        }
     }
 
     private void SendSettingsToServer(string reason)

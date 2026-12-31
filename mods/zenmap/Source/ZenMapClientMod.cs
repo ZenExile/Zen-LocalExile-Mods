@@ -9,7 +9,7 @@ namespace ZenMap.Client;
 
 /// <summary>
 /// Settings model for the stock Esc -&gt; MODS (LECE MCM) menu.
-/// Property names are pinned to the camelCase keys in settings.json.
+/// LECE ModSettingsService infers the schema directly from this POCO (JsonPropertyName / camelCase keys), so no settings.json file on disk is required.
 /// </summary>
 public sealed class ZenMapSettings
 {
@@ -51,10 +51,10 @@ public sealed class ZenMapClientMod : IClientMod, IDisposable
     private bool _unloading;
     private string? _activeAreaId;
 
+
     public void Load(IClientContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-
         _context = context;
         _unloading = false;
         _fileLoggingAvailable = false;

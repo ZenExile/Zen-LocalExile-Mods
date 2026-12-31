@@ -12,9 +12,6 @@
     "Game"
   ],
   "assembly": "zenexile.dll",
-  "overlays": [
-    "mods/zenexile/settings.json"
-  ],
   "nativeClient": {
     "required": false,
     "sdkVersionRange": ">=1.9.0 <2.0.0",
@@ -23,9 +20,6 @@
       "3.29.3c"
     ],
     "assembly": "ZenExile.Client.dll",
-    "overlays": [
-      "mods/zenexile/settings.json"
-    ],
     "replaces": [],
     "rawAccess": false,
     "serverHalf": {
