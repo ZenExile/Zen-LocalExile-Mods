@@ -346,15 +346,25 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
     private bool ReloadSettings(string reason)
     {
         if (_context is not { } ctx) return false;
-        ZenExileSettings loaded;
+        ZenExileSettings loaded = CreateDefaultSettings();
         try
         {
-            ZenExileLceSettings lce = ctx.Settings.Load<ZenExileLceSettings>() ?? new ZenExileLceSettings();
-            loaded = lce.ToSettings();
+            string userSettingsPath = Path.Combine(ctx.ModDataDirectory, "user-settings.json");
+            if (File.Exists(userSettingsPath))
+            {
+                using JsonDocument document = JsonDocument.Parse(
+                    File.ReadAllText(userSettingsPath),
+                    new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+                ApplySettingsElement(document.RootElement, loaded);
+            }
+            loaded.AutoOpen.AutoOpenRadius = Math.Clamp(loaded.AutoOpen.AutoOpenRadius, 5, 200);
+            loaded.LootVacuum.CurrencyVacuumRadius = Math.Clamp(loaded.LootVacuum.CurrencyVacuumRadius, 5, 200);
+            loaded.MapVacuumFilters.MapVacuumRadius = Math.Clamp(loaded.MapVacuumFilters.MapVacuumRadius, 5, 200);
+            loaded.MapVacuumFilters.MapVacuumMinTier = Math.Clamp(loaded.MapVacuumFilters.MapVacuumMinTier, 1, 17);
         }
         catch (Exception ex)
         {
-            Log(FormattableString.Invariant($"SETTINGS_CHANGED reason=\x27{reason}\x27 error=\x27load failed: {ex}\x27"));
+            Log(FormattableString.Invariant($"SETTINGS_CHANGED reason='{reason}' error='load failed: {ex}'"));
             return false;
         }
         string snapshot = JsonSerializer.Serialize(loaded);
@@ -364,8 +374,159 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
             _settings = loaded;
             _settingsSnapshot = snapshot;
         }
-        Log(FormattableString.Invariant($"SETTINGS_CHANGED reason=\x27{reason}\x27 {Describe(loaded)}"));
+        Log(FormattableString.Invariant($"SETTINGS_CHANGED reason='{reason}' {Describe(loaded)}"));
         return true;
+
+        static ZenExileSettings CreateDefaultSettings()
+        {
+            ZenExileSettings s = new();
+            s.AutoOpen.AutoOpenEnabled = true;
+            s.AutoOpen.AutoOpenStrongboxes = true;
+            s.AutoOpen.AutoOpenEssences = true;
+            s.CharacterVisuals.FixedCharSize = true;
+            s.LootVacuum.CurrencyVacuumEnabled = true;
+            s.LootVacuum.ModdedCurrencyToExpandedStash = true;
+            s.LootVacuum.EssenceVacuum = true;
+            s.LootVacuum.FragmentVacuum = true;
+            s.LootVacuum.DelveVacuum = true;
+            s.LootVacuum.BlightVacuum = true;
+            s.LootVacuum.DeliriumVacuum = true;
+            s.LootVacuum.BreachVacuum = true;
+            s.LootVacuum.UltimatumVacuum = true;
+            s.LootVacuum.DivinationCardVacuum = true;
+            s.MapVacuumFilters.MapVacuumEnabled = true;
+            s.MapVacuumFilters.VacuumNormalMaps = true;
+            s.MapVacuumFilters.VacuumCorruptedNormalMaps = true;
+            s.MapVacuumFilters.VacuumMagicMaps = true;
+            s.MapVacuumFilters.VacuumCorruptedMagicMaps = true;
+            s.MapVacuumFilters.VacuumRareMaps = true;
+            s.MapVacuumFilters.VacuumCorruptedRareMaps = true;
+            s.MapVacuumFilters.VacuumUniqueMaps = true;
+            s.MapVacuumFilters.VacuumCorruptedUniqueMaps = true;
+            s.MapVacuumFilters.VacuumNightmareMaps = true;
+            s.MapVacuumFilters.VacuumCorruptedNightmareMaps = true;
+            s.MapVacuumFilters.VacuumGuardianMaps = true;
+            s.MapVacuumFilters.VacuumCorruptedGuardianMaps = true;
+            s.HeadhunterFilter.HhNoShroudWalker = true;
+            s.HeadhunterFilter.HhNoIcePrison = true;
+            s.HeadhunterFilter.HhNoTemporalBubble = true;
+            s.HeadhunterFilter.HhNoEchoist = true;
+            s.HeadhunterFilter.HhNoManaSiphoner = true;
+            s.HeadhunterFilter.HhNoMagmaBarrier = true;
+            s.HeadhunterFilter.HhNoTrickster = true;
+            return s;
+        }
+
+        static void ApplySettingsElement(JsonElement element, ZenExileSettings s)
+        {
+            if (element.ValueKind == JsonValueKind.Object)
+            {
+                foreach (JsonProperty property in element.EnumerateObject())
+                {
+                    string key = property.Name;
+                    int dot = key.LastIndexOf('.');
+                    if (dot >= 0) key = key[(dot + 1)..];
+                    if (property.Value.ValueKind == JsonValueKind.Object)
+                    {
+                        if (TryGetWrappedScalar(property.Value, out JsonElement wrapped))
+                            ApplySettingValue(key, wrapped, s);
+                        ApplySettingsElement(property.Value, s);
+                    }
+                    else
+                    {
+                        ApplySettingValue(key, property.Value, s);
+                    }
+                }
+            }
+            else if (element.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement item in element.EnumerateArray())
+                    ApplySettingsElement(item, s);
+            }
+        }
+
+        static bool TryGetWrappedScalar(JsonElement element, out JsonElement scalar)
+        {
+            foreach (string name in new[] { "value", "current", "committed", "default" })
+            {
+                if (element.TryGetProperty(name, out scalar)
+                    && scalar.ValueKind != JsonValueKind.Object
+                    && scalar.ValueKind != JsonValueKind.Array)
+                {
+                    return true;
+                }
+            }
+            scalar = default;
+            return false;
+        }
+
+        static bool ReadBool(JsonElement value, bool fallback)
+        {
+            if (value.ValueKind == JsonValueKind.True) return true;
+            if (value.ValueKind == JsonValueKind.False) return false;
+            if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double number))
+                return Math.Abs(number) > double.Epsilon;
+            if (value.ValueKind == JsonValueKind.String && bool.TryParse(value.GetString()?.Trim(), out bool parsed))
+                return parsed;
+            return fallback;
+        }
+
+        static int ReadInt(JsonElement value, int fallback)
+        {
+            if (value.ValueKind == JsonValueKind.Number)
+            {
+                if (value.TryGetInt32(out int integer)) return integer;
+                if (value.TryGetDouble(out double number)) return (int)Math.Round(number);
+            }
+            if (value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), out int parsed))
+                return parsed;
+            return fallback;
+        }
+
+        static void ApplySettingValue(string key, JsonElement value, ZenExileSettings s)
+        {
+            switch (key)
+            {
+                case "AutoOpenEnabled": s.AutoOpen.AutoOpenEnabled = ReadBool(value, s.AutoOpen.AutoOpenEnabled); break;
+                case "AutoOpenRadius": s.AutoOpen.AutoOpenRadius = ReadInt(value, s.AutoOpen.AutoOpenRadius); break;
+                case "AutoOpenStrongboxes": s.AutoOpen.AutoOpenStrongboxes = ReadBool(value, s.AutoOpen.AutoOpenStrongboxes); break;
+                case "AutoOpenEssences": s.AutoOpen.AutoOpenEssences = ReadBool(value, s.AutoOpen.AutoOpenEssences); break;
+                case "FixedCharSize": s.CharacterVisuals.FixedCharSize = ReadBool(value, s.CharacterVisuals.FixedCharSize); break;
+                case "CurrencyVacuumEnabled": s.LootVacuum.CurrencyVacuumEnabled = ReadBool(value, s.LootVacuum.CurrencyVacuumEnabled); break;
+                case "ModdedCurrencyToExpandedStash": s.LootVacuum.ModdedCurrencyToExpandedStash = ReadBool(value, s.LootVacuum.ModdedCurrencyToExpandedStash); break;
+                case "CurrencyVacuumRadius": s.LootVacuum.CurrencyVacuumRadius = ReadInt(value, s.LootVacuum.CurrencyVacuumRadius); break;
+                case "EssenceVacuum": s.LootVacuum.EssenceVacuum = ReadBool(value, s.LootVacuum.EssenceVacuum); break;
+                case "FragmentVacuum": s.LootVacuum.FragmentVacuum = ReadBool(value, s.LootVacuum.FragmentVacuum); break;
+                case "DelveVacuum": s.LootVacuum.DelveVacuum = ReadBool(value, s.LootVacuum.DelveVacuum); break;
+                case "BlightVacuum": s.LootVacuum.BlightVacuum = ReadBool(value, s.LootVacuum.BlightVacuum); break;
+                case "DeliriumVacuum": s.LootVacuum.DeliriumVacuum = ReadBool(value, s.LootVacuum.DeliriumVacuum); break;
+                case "BreachVacuum": s.LootVacuum.BreachVacuum = ReadBool(value, s.LootVacuum.BreachVacuum); break;
+                case "UltimatumVacuum": s.LootVacuum.UltimatumVacuum = ReadBool(value, s.LootVacuum.UltimatumVacuum); break;
+                case "DivinationCardVacuum": s.LootVacuum.DivinationCardVacuum = ReadBool(value, s.LootVacuum.DivinationCardVacuum); break;
+                case "MapVacuumEnabled": s.MapVacuumFilters.MapVacuumEnabled = ReadBool(value, s.MapVacuumFilters.MapVacuumEnabled); break;
+                case "MapVacuumRadius": s.MapVacuumFilters.MapVacuumRadius = ReadInt(value, s.MapVacuumFilters.MapVacuumRadius); break;
+                case "MapVacuumMinTier": s.MapVacuumFilters.MapVacuumMinTier = ReadInt(value, s.MapVacuumFilters.MapVacuumMinTier); break;
+                case "VacuumNormalMaps": s.MapVacuumFilters.VacuumNormalMaps = ReadBool(value, s.MapVacuumFilters.VacuumNormalMaps); break;
+                case "VacuumCorruptedNormalMaps": s.MapVacuumFilters.VacuumCorruptedNormalMaps = ReadBool(value, s.MapVacuumFilters.VacuumCorruptedNormalMaps); break;
+                case "VacuumMagicMaps": s.MapVacuumFilters.VacuumMagicMaps = ReadBool(value, s.MapVacuumFilters.VacuumMagicMaps); break;
+                case "VacuumCorruptedMagicMaps": s.MapVacuumFilters.VacuumCorruptedMagicMaps = ReadBool(value, s.MapVacuumFilters.VacuumCorruptedMagicMaps); break;
+                case "VacuumRareMaps": s.MapVacuumFilters.VacuumRareMaps = ReadBool(value, s.MapVacuumFilters.VacuumRareMaps); break;
+                case "VacuumCorruptedRareMaps": s.MapVacuumFilters.VacuumCorruptedRareMaps = ReadBool(value, s.MapVacuumFilters.VacuumCorruptedRareMaps); break;
+                case "VacuumUniqueMaps": s.MapVacuumFilters.VacuumUniqueMaps = ReadBool(value, s.MapVacuumFilters.VacuumUniqueMaps); break;
+                case "VacuumCorruptedUniqueMaps": s.MapVacuumFilters.VacuumCorruptedUniqueMaps = ReadBool(value, s.MapVacuumFilters.VacuumCorruptedUniqueMaps); break;
+                case "VacuumNightmareMaps": s.MapVacuumFilters.VacuumNightmareMaps = ReadBool(value, s.MapVacuumFilters.VacuumNightmareMaps); break;
+                case "VacuumCorruptedNightmareMaps": s.MapVacuumFilters.VacuumCorruptedNightmareMaps = ReadBool(value, s.MapVacuumFilters.VacuumCorruptedNightmareMaps); break;
+                case "VacuumGuardianMaps": s.MapVacuumFilters.VacuumGuardianMaps = ReadBool(value, s.MapVacuumFilters.VacuumGuardianMaps); break;
+                case "VacuumCorruptedGuardianMaps": s.MapVacuumFilters.VacuumCorruptedGuardianMaps = ReadBool(value, s.MapVacuumFilters.VacuumCorruptedGuardianMaps); break;
+                case "HhNoShroudWalker": s.HeadhunterFilter.HhNoShroudWalker = ReadBool(value, s.HeadhunterFilter.HhNoShroudWalker); break;
+                case "HhNoIcePrison": s.HeadhunterFilter.HhNoIcePrison = ReadBool(value, s.HeadhunterFilter.HhNoIcePrison); break;
+                case "HhNoTemporalBubble": s.HeadhunterFilter.HhNoTemporalBubble = ReadBool(value, s.HeadhunterFilter.HhNoTemporalBubble); break;
+                case "HhNoEchoist": s.HeadhunterFilter.HhNoEchoist = ReadBool(value, s.HeadhunterFilter.HhNoEchoist); break;
+                case "HhNoManaSiphoner": s.HeadhunterFilter.HhNoManaSiphoner = ReadBool(value, s.HeadhunterFilter.HhNoManaSiphoner); break;
+                case "HhNoMagmaBarrier": s.HeadhunterFilter.HhNoMagmaBarrier = ReadBool(value, s.HeadhunterFilter.HhNoMagmaBarrier); break;
+                case "HhNoTrickster": s.HeadhunterFilter.HhNoTrickster = ReadBool(value, s.HeadhunterFilter.HhNoTrickster); break;
+            }
+        }
     }
 
     private void SendSettingsToServer(string reason)

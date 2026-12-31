@@ -4520,14 +4520,12 @@ public sealed class ZenExileMod : IMod, IDisposable
             bool expandedAvailable = ResolveExpandedDeposit();
             bool expandedCandidate = IsExpandedCurrencyCandidate(type, lying.Item);
             bool moddedExpandedItem = IsModdedExpandedCurrency(type, lying.Item);
+            // ModdedCurrencyToExpandedStash must route only true modded/expanded currency. Ordinary
+            // currency, essences and scarabs belong in their dedicated profile tabs first.
             bool moddedExpanded = !isMap
                 && s.LootVacuum.ModdedCurrencyToExpandedStash
-                && expandedCandidate;
-            // Standard currency/scarabs/essences/cards must go to their profile/affinity tabs first.
-            // Only true modded/expanded-routed items (or category-less custom stacks) probe ExpandedCurrencies.
-            bool expandedRoute = !isMap && expandedAvailable && expandedCandidate
-                && (moddedExpandedItem || moddedExpanded || category is null);
-            bool expandedTried = expandedRoute;
+                && expandedCandidate
+                && moddedExpandedItem;
             string itemName = !string.IsNullOrWhiteSpace(type.Name) ? type.Name : type.Id;
             string notifyKey = string.IsNullOrEmpty(type.Id) ? itemName : type.Id;
             bool expeditionLocker = !isMap && IsExpeditionLockerCurrency(type);
@@ -4549,6 +4547,17 @@ public sealed class ZenExileMod : IMod, IDisposable
             var allTabs = new List<int>(profileTabs.Count);
             allTabs.AddRange(profileTabs);
             string categoryKey = FullKey(category);
+            // Universal early ExpandedCurrencies admission: with ModdedCurrencyToExpandedStash enabled,
+            // every non-blacklisted item is offered to tryDepositItem first regardless of ItemClass,
+            // metadata or affinity category. tryDepositItem is the authoritative support/full check.
+            bool universalExpanded = !isMap && s.LootVacuum.ModdedCurrencyToExpandedStash && expandedCandidate;
+            if (universalExpanded && !expandedAvailable) continue; // wait for late-loaded ExpandedCurrencies
+            // Direct ExpandedCurrencies route also covers true modded items and category-less custom stacks.
+            bool expandedRoute = !isMap && expandedAvailable && expandedCandidate
+                && (universalExpanded || moddedExpandedItem || category is null || allTabs.Count == 0);
+            bool expandedTried = expandedRoute;
+            bool mustUseExpanded = universalExpanded || moddedExpandedItem || profileTabs.Count == 0;
+            string expandedKey = $"expanded:{currentItemKey}";
             if (allTabs.Count == 0 && !expeditionLocker && !heistLocker && !expandedRoute)
             {
                 if (moddedExpanded && !expandedAvailable) continue; // wait for late-loaded ExpandedCurrencies
@@ -4558,29 +4567,45 @@ public sealed class ZenExileMod : IMod, IDisposable
                 LogVacuumSkip(vbox, player, type, itemName, allTabs, expandedTried, "NoMatchingTab");
                 continue;
             }
-            // Expanded Currencies accepts a bare ground Item directly: never route modded currency through
-            // the player's inventory/backpack. On rejection leave the ground item untouched and cache 15 s.
-            if (expandedRoute && !expeditionLocker && !heistLocker)
+            // Expanded Currencies accepts a bare ground Item directly: never route expanded currency through
+            // the player's inventory/backpack. Cache rejection per item identity, never globally.
+            if (expandedRoute)
             {
-                bool mustUseExpanded = moddedExpandedItem || profileTabs.Count == 0;
-                if (IsCategoryFull("expanded"))
+                if (IsCategoryFull(expandedKey))
                 {
-                    if (mustUseExpanded) continue;
+                    // Per-item ExpandedCurrencies rejection: do not stop standard items; fall through to profile tabs.
+                    expandedRoute = false;
+                    if (allTabs.Count == 0 && !expeditionLocker && !heistLocker)
+                    {
+                        MarkCategoryFull(categoryKey);
+                        NotifyStashFull(player, vbox, categoryKey, itemName);
+                        LogVacuumSkip(vbox, player, type, itemName, allTabs, expandedTried, "ExpandedCurrenciesFullOrRejected");
+                        continue;
+                    }
                 }
                 else if (await TryDepositExpandedAsync(player, lying.Item))
                 {
                     state.HandledGroundIds.Add(id);
-                    if (ground.Get(id) is not null)
-                        await Game.SendWorldRemoval(player, id, $"0x02bd zenexile vacuum removed 0x{id:x}");
+                    // Remove the ground entity from the server location first, exactly like the ordinary
+                    // Stash branch, then send the unconditional WorldItem removal packet to the player.
+                    ground.Take(id, lying);
+                    await Game.SendWorldRemoval(player, id, $"0x02bd zenexile vacuum removed 0x{id:x}");
                     LogVacuumStashed(state, type, itemName, lying.Item.StackSize, "ExpandedCurrencies");
                     continue;
                 }
                 else
                 {
-                    MarkCategoryFull("expanded");
-                    NotifyStashFull(player, vbox, "expanded", itemName);
-                    LogVacuumSkip(vbox, player, type, itemName, allTabs, expandedTried, "ExpandedCurrenciesFullOrRejected");
-                    if (mustUseExpanded) continue;
+                    // ExpandedCurrencies rejected the item: never report stash-full or stop here.
+                    // Ordinary currency/essences/scarabs continue to their profile tabs; the
+                    // stash-full message is emitted only when no profile route can accept the item.
+                    expandedRoute = false;
+                    if (allTabs.Count == 0 && !expeditionLocker && !heistLocker)
+                    {
+                        MarkCategoryFull(categoryKey);
+                        NotifyStashFull(player, vbox, categoryKey, itemName);
+                        LogVacuumSkip(vbox, player, type, itemName, allTabs, expandedTried, "ExpandedCurrenciesFullOrRejected");
+                        continue;
+                    }
                 }
             }
             if (moddedExpanded && !expandedAvailable && !expeditionLocker && !heistLocker) continue;
@@ -5236,6 +5261,9 @@ public sealed class ZenExileMod : IMod, IDisposable
     // Sanctum relics, Alva's chronicles (Itemised Temple) and similar quest/account items.
     static bool IsLootVacuumHardExcluded(ItemCatalog.BaseType type)
     {
+        // Expanded Currencies owns all Forbidden Crafting orbs (including Forbidden Orb of Siphoning):
+        // never let the quest/account-item exclusion block them from the Expanded Currencies route.
+        if (IsForbiddenCraftingOrb(type, null!)) return false;
         static bool Blocked(string? text)
         {
             if (string.IsNullOrEmpty(text)) return false;

@@ -1,4 +1,4 @@
-﻿{
+{
     "version":  1,
     "generatedUtc":  "2026-12-31T17:56:08Z",
     "repository":  "ZenExile/Zen-LocalExile-Mods",
@@ -15,8 +15,8 @@
                          "releaseId":  0,
                          "assetId":  0,
                          "zipName":  "zenexile-1.1.0.zip",
-                         "zipBytes":  129135,
-                         "sha256":  "9096680cb14b3bdd013e3082219127b8ee2d9e3d3146a3c30bac16dd27e30dda",
+                         "zipBytes":  129124,
+                         "sha256":  "ed05fa174b0eeba74e6716d14fcae33f303e2eb56016e901d9d334a394a5d62d",
                          "publishedUtc":  "2026-12-31T13:42:16Z",
                          "notes":  "ZenExile 1.1.0: unified QoL suite with configurable auto-open (including mechanic and Expedition chests), character size, loot/map vacuum to stash, Headhunter mod filter, and in-game settings. Universal early ExpandedCurrencies admission now offers every non-blacklisted loot item (including Prime/Secondary Regrading Lenses and all modded currencies) directly to tryDepositItem, with strict no-fallback isolation when a slot is full/rejected. Install with Waypoint; manual targets: Mods/Binaries/zenexile/ and Client/Mods/zenexile/.",
                          "downloadCount":  0
