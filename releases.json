@@ -15,8 +15,8 @@
                          "releaseId":  0,
                          "assetId":  0,
                          "zipName":  "zenexile-1.1.0.zip",
-                         "zipBytes":  128070,
-                         "sha256":  "016391b5bb34816d67f1063a8496b9d71cdb7c936789402e93c19ef071f4e8c4",
+                         "zipBytes":  128121,
+                         "sha256":  "2eb6cc991a547fc28fd09e5abe024fbd6f5442a1319a520c02fb8a9b28a072d8",
                          "publishedUtc":  "2026-12-31T13:42:16Z",
                          "notes":  "ZenExile 1.1.0: unified QoL suite with configurable auto-open (including mechanic and Expedition chests), character size, loot/map vacuum to stash, Headhunter mod filter, and in-game settings. Install with Waypoint; manual targets: Mods/Binaries/zenexile/ and Client/Mods/zenexile/.",
                          "downloadCount":  0
@@ -28,8 +28,8 @@
                          "releaseId":  0,
                          "assetId":  0,
                          "zipName":  "zenmap-1.0.1.zip",
-                         "zipBytes":  15613,
-                         "sha256":  "bc171172fc282f2bed6bc1c3e5c68ca3da698b6045a25ed4e984f0cb4dadc23f",
+                         "zipBytes":  15659,
+                         "sha256":  "c48e5e6357563908b794c217e45e08d5281377fe11310ba6fb9345c7e4a4cabb",
                          "publishedUtc":  "2026-12-31T13:42:16Z",
                          "notes":  "ZenMap 1.0.1: native minimap QoL (automatic full map reveal on area entry with in-game Full Map Reveal toggle). Install with Waypoint; manual targets: Mods/Binaries/zenmap/ and Client/Mods/zenmap/. Requires LECE Client SDK 1.9.x.",
                          "downloadCount":  0
