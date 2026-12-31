@@ -19,7 +19,9 @@
       "3.29.3c"
     ],
     "assembly": "ZenMap.Client.dll",
-    "overlays": [],
+    "overlays": [
+      "mods/zenmap/settings.json"
+    ],
     "replaces": [],
     "rawAccess": false,
     "serverHalf": {
