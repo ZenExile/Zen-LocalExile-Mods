@@ -1,6 +1,6 @@
 {
     "version":  1,
-    "generatedUtc": "2027-01-01T15:23:55Z",
+    "generatedUtc": "2027-01-01T23:02:35Z",
     "repository":  "ZenExile/Zen-LocalExile-Mods",
     "repositoryId":  0,
     "ownerId":  0,
@@ -14,9 +14,9 @@
                          "tag":  "zenexile-v1.2.0",
                          "releaseId":  0,
                          "assetId":  0,
-                         "zipName":  "ZenExile-v1.2.0.zip",
-                         "zipBytes":  142458,
-                         "sha256":  "4ab3db2950dda36badc0b302930dbca5ed62f669f280ba00462333737d1505b3",
+                         "zipName":  "zenexile-1.2.0.zip",
+                         "zipBytes":  139508,
+                         "sha256":  "acf22f6739d4e7cd04013c66c34a74da466aa27f988522f2c87d8bb94b469175",
                          "publishedUtc":  "2026-12-31T13:42:16Z",
                          "notes":  "ZenExile 1.2.0: updated server and client binaries. Install with Waypoint; manual targets: Mods/Binaries/zenexile/ and Client/Mods/zenexile/.",
                          "downloadCount":  0
