@@ -1,6 +1,6 @@
 {
     "version":  1,
-    "generatedUtc": "2027-01-01T23:02:35Z",
+    "generatedUtc": "2027-01-02T14:15:31Z",
     "repository":  "ZenExile/Zen-LocalExile-Mods",
     "repositoryId":  0,
     "ownerId":  0,
@@ -10,15 +10,15 @@
     "releases":  [
                      {
                          "id":  "zenexile",
-                         "version":  "1.2.1",
-                         "tag":  "zenexile-v1.2.1",
+                         "version":  "1.2.2",
+                         "tag":  "zenexile-v1.2.2",
                          "releaseId":  0,
                          "assetId":  0,
-                         "zipName":  "zenexile-1.2.1.zip",
-                         "zipBytes":  139470,
-                         "sha256":  "ab2204ca9c097aa1c399b405127c9b7f4383351d19a244b70a3662bb4739ecb6",
-                         "publishedUtc":  "2026-12-31T13:42:16Z",
-                         "notes":  "ZenExile 1.2.1: updated server and client binaries. Install with Waypoint; manual targets: Mods/Binaries/zenexile/ and Client/Mods/zenexile/.",
+                         "zipName":  "zenexile-1.2.2.zip",
+                         "zipBytes":  143148,
+                         "sha256":  "c6927ff52c22d42e113f266eed815bf82946e0df44a8f055f9a76199f3619aab",
+                         "publishedUtc":  "2027-01-02T14:15:31Z",
+                         "notes":  "ZenExile 1.2.2: compatibility with mod-spawned loot stacks (Balance Studio etc.), non-blocking 5-session anonymous diagnostic logger with pinned errors, updated server and client binaries. Install with Waypoint; manual targets: Mods/Binaries/zenexile/ and Client/Mods/zenexile/.",
                          "downloadCount":  0
                      },
                      {

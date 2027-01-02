@@ -11,7 +11,7 @@
     <Deterministic>true</Deterministic>
     <AssemblyName>ZenExile.Client</AssemblyName>
     <RootNamespace>ZenExile.Client</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.2</Version>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <LocalExileRoot Condition="'$(LocalExileRoot)' == ''">$(LOCALEXILE_ROOT)</LocalExileRoot>

@@ -306,7 +306,7 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
         context.Game.Lifecycle.AreaEntered += OnAreaEntered;
         _pollTimer = new Timer(_ => PollSettingsSnapshot(), null, 2500, 2500);
 
-        var ver = context.Manifest?.Version ?? "1.2.1";
+        var ver = context.Manifest?.Version ?? "1.2.2";
         Log(FormattableString.Invariant($"MOD_LOAD ZenExile {ver} client initialized: {Describe(_settings)}"));
         context.Logger.Info($"ZenExile {ver} loaded: live NMOD settings sync active (native SDK typed settings schema + Changed watch + 1s snapshot poll).");
         SendSettingsToServer("Load");
@@ -641,7 +641,7 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
                 string? directory = Path.GetDirectoryName(_logPath);
                 if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
                 var sb = new StringBuilder();
-                sb.Append("=== ZenExile ").Append(_context?.Manifest?.Version ?? "1.2.1").AppendLine(" client log ===");
+                sb.Append("=== ZenExile ").Append(_context?.Manifest?.Version ?? "1.2.2").AppendLine(" client log ===");
                 sb.Append("resetReason: ").AppendLine(reason);
                 sb.Append("resetUtc: ").AppendLine(DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
                 sb.AppendLine("Format: session log (max 1000 lines: first 30 startup + last 970 events), cleared only on mod load.");

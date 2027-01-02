@@ -8,7 +8,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>zenexile</AssemblyName>
     <RootNamespace>LocalExile.Mods.ZenExile</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.2</Version>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <_TargetFrameworkAttributeGenerated>true</_TargetFrameworkAttributeGenerated>
