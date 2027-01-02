@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+    <AssemblyName>ZenExile.Client</AssemblyName>
+    <RootNamespace>ZenExile.Client</RootNamespace>
+    <Version>1.2.2</Version>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <LocalExileRoot Condition="'$(LocalExileRoot)' == ''">$(LOCALEXILE_ROOT)</LocalExileRoot>
+    <LocalExileSdkDll Condition="'$(LocalExileSdkDll)' == '' and Exists('$(MSBuildProjectDirectory)\lib\LocalExile.Client.Sdk.dll')">$(MSBuildProjectDirectory)\lib\LocalExile.Client.Sdk.dll</LocalExileSdkDll>
+    <LocalExileSdkDll Condition="'$(LocalExileSdkDll)' == '' and '$(LocalExileRoot)' != '' and Exists('$(LocalExileRoot)\Client\nativemods-host\LocalExile.Client.Sdk.dll')">$(LocalExileRoot)\Client\nativemods-host\LocalExile.Client.Sdk.dll</LocalExileSdkDll>
+    <LocalExileSdkDll Condition="'$(LocalExileSdkDll)' == '' and '$(LocalExileRoot)' != '' and Exists('$(LocalExileRoot)\Client\nativemods-host\bin\LocalExile.Client.Sdk.dll')">$(LocalExileRoot)\Client\nativemods-host\bin\LocalExile.Client.Sdk.dll</LocalExileSdkDll>
+    <LocalExileSdkDll Condition="'$(LocalExileSdkDll)' == '' and '$(LocalExileRoot)' != '' and Exists('$(LocalExileRoot)\Client\nativemods-host\sdk\LocalExile.Client.Sdk.dll')">$(LocalExileRoot)\Client\nativemods-host\sdk\LocalExile.Client.Sdk.dll</LocalExileSdkDll>
+    <LocalExileSdkDll Condition="'$(LocalExileSdkDll)' == '' and '$(LocalExileRoot)' != '' and Exists('$(LocalExileRoot)\Client\LocalExile.Client.Sdk.dll')">$(LocalExileRoot)\Client\LocalExile.Client.Sdk.dll</LocalExileSdkDll>
+    <LocalExileSdkDll Condition="'$(LocalExileSdkDll)' == '' and '$(LocalExileRoot)' != '' and Exists('$(LocalExileRoot)\app\LocalExile.Client.Sdk.dll')">$(LocalExileRoot)\app\LocalExile.Client.Sdk.dll</LocalExileSdkDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="ZenExileMod.cs" />
+    <Compile Remove="ZenExileServerSync.cs" />
+    <Compile Remove="Source\**\*.cs" />
+    <Compile Remove="_sdkbuild\**\*.cs" />
+    <Compile Remove="lib\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="mod.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="settings.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="LocalExile.Client.Sdk">
+      <HintPath>$(LocalExileSdkDll)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

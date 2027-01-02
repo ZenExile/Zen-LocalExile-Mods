@@ -13,7 +13,7 @@
       "path": "mods/zenexile",
       "depends": ["Game"],
       "leagues": "all",
-      "settings": true
+      "settings": false
     },
     {
       "id": "zenmap",
@@ -27,7 +27,7 @@
       "path": "mods/zenmap",
       "depends": ["Game"],
       "leagues": "all",
-      "settings": true
+      "settings": false
     }
   ]
 }

@@ -1,0 +1,32 @@
+{
+  "id": "zenexile",
+  "name": "ZenExile",
+  "description": "Quality-of-life suite: auto-open doors, chests, strongboxes, and essences on approach, fixed character size, configurable loot and map vacuum to stash, and Headhunter mod filter.",
+  "author": "Zen",
+  "version": "1.2.2",
+  "compatibleClientVersions": [
+    "0.10.0-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "assembly": "zenexile.dll",
+  "nativeClient": {
+    "required": false,
+    "sdkVersionRange": ">=1.9.0 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d",
+      "3.29.3c"
+    ],
+    "assembly": "ZenExile.Client.dll",
+    "replaces": [],
+    "rawAccess": false,
+    "serverHalf": {
+      "id": "zenexile",
+      "minVersion": "1.1.0",
+      "supportsGracefulFallback": true,
+      "channelName": "zenexile"
+    }
+  }
+}
