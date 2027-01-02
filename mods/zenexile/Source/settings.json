@@ -54,7 +54,11 @@
         "VacuumNightmareMaps": { "type": "bool", "label": "Vacuum Nightmare Maps", "description": "Vacuum nightmare maps.", "default": true },
         "VacuumCorruptedNightmareMaps": { "type": "bool", "label": "Vacuum Corrupted Nightmare Maps", "description": "Vacuum corrupted nightmare maps.", "default": true },
         "VacuumGuardianMaps": { "type": "bool", "label": "Vacuum Guardian Maps", "description": "Vacuum guardian maps.", "default": true },
-        "VacuumCorruptedGuardianMaps": { "type": "bool", "label": "Vacuum Corrupted Guardian Maps", "description": "Vacuum corrupted guardian maps.", "default": true }
+        "VacuumCorruptedGuardianMaps": { "type": "bool", "label": "Vacuum Corrupted Guardian Maps", "description": "Vacuum corrupted guardian maps.", "default": true },
+        "VacuumExpeditionLogbooks": { "type": "bool", "label": "Vacuum Expedition Logbooks", "description": "Vacuum Expedition Logbooks directly into the Expedition Locker.", "default": false, "applies": "now" },
+        "VacuumHeistContracts": { "type": "bool", "label": "Vacuum Heist Contracts", "description": "Vacuum Heist Contracts directly into the Heist Locker.", "default": false, "applies": "now" },
+        "VacuumHeistBlueprints": { "type": "bool", "label": "Vacuum Heist Blueprints", "description": "Vacuum Heist Blueprints directly into the Heist Locker.", "default": false, "applies": "now" },
+        "VacuumDeepwaterCharts": { "type": "bool", "label": "Vacuum Deepwater Charts", "description": "Vacuum Deepwater Charts directly into the Chart Locker.", "default": false, "applies": "now" }
       }
     },
     "HeadhunterFilter": {

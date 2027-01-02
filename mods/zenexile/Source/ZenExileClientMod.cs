@@ -55,6 +55,10 @@ public sealed class ZenExileMapVacuumFiltersGroup
     [JsonPropertyName("VacuumCorruptedNightmareMaps")] public bool VacuumCorruptedNightmareMaps { get; set; } = false;
     [JsonPropertyName("VacuumGuardianMaps")] public bool VacuumGuardianMaps { get; set; } = false;
     [JsonPropertyName("VacuumCorruptedGuardianMaps")] public bool VacuumCorruptedGuardianMaps { get; set; } = false;
+    [JsonPropertyName("VacuumExpeditionLogbooks")] public bool VacuumExpeditionLogbooks { get; set; } = false;
+    [JsonPropertyName("VacuumHeistContracts")] public bool VacuumHeistContracts { get; set; } = false;
+    [JsonPropertyName("VacuumHeistBlueprints")] public bool VacuumHeistBlueprints { get; set; } = false;
+    [JsonPropertyName("VacuumDeepwaterCharts")] public bool VacuumDeepwaterCharts { get; set; } = false;
 }
 
 public sealed class ZenExileHeadhunterFilterGroup
@@ -111,6 +115,10 @@ public sealed class ZenExileLceSettings
     [JsonPropertyName("MapVacuumFilters.VacuumCorruptedNightmareMaps")] public bool VacuumCorruptedNightmareMaps { get; set; } = false;
     [JsonPropertyName("MapVacuumFilters.VacuumGuardianMaps")] public bool VacuumGuardianMaps { get; set; } = false;
     [JsonPropertyName("MapVacuumFilters.VacuumCorruptedGuardianMaps")] public bool VacuumCorruptedGuardianMaps { get; set; } = false;
+    [JsonPropertyName("MapVacuumFilters.VacuumExpeditionLogbooks")] public bool VacuumExpeditionLogbooks { get; set; } = false;
+    [JsonPropertyName("MapVacuumFilters.VacuumHeistContracts")] public bool VacuumHeistContracts { get; set; } = false;
+    [JsonPropertyName("MapVacuumFilters.VacuumHeistBlueprints")] public bool VacuumHeistBlueprints { get; set; } = false;
+    [JsonPropertyName("MapVacuumFilters.VacuumDeepwaterCharts")] public bool VacuumDeepwaterCharts { get; set; } = false;
     [JsonPropertyName("HeadhunterFilter.HhNoShroudWalker")] public bool HhNoShroudWalker { get; set; } = false;
     [JsonPropertyName("HeadhunterFilter.HhNoIcePrison")] public bool HhNoIcePrison { get; set; } = false;
     [JsonPropertyName("HeadhunterFilter.HhNoTemporalBubble")] public bool HhNoTemporalBubble { get; set; }
@@ -160,6 +168,10 @@ public sealed class ZenExileLceSettings
             VacuumCorruptedNightmareMaps = VacuumCorruptedNightmareMaps,
             VacuumGuardianMaps = VacuumGuardianMaps,
             VacuumCorruptedGuardianMaps = VacuumCorruptedGuardianMaps,
+            VacuumExpeditionLogbooks = VacuumExpeditionLogbooks,
+            VacuumHeistContracts = VacuumHeistContracts,
+            VacuumHeistBlueprints = VacuumHeistBlueprints,
+            VacuumDeepwaterCharts = VacuumDeepwaterCharts,
         },
         HeadhunterFilter = new ZenExileHeadhunterFilterGroup
         {
@@ -259,6 +271,8 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
     private IDisposable? _ackHandler;
     private Timer? _pollTimer;
     private int _polling;
+    private DateTime _lastSettingsWriteUtc = DateTime.MinValue;
+    private long _lastSettingsLength = -1;
     private ZenExileSettings _settings = new();
     private string _settingsSnapshot = string.Empty;
     private string? _lastSentSnapshot;
@@ -290,10 +304,11 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
 
         context.Settings.Changed += OnSettingsChanged;
         context.Game.Lifecycle.AreaEntered += OnAreaEntered;
-        _pollTimer = new Timer(_ => PollSettingsSnapshot(), null, 1000, 1000);
+        _pollTimer = new Timer(_ => PollSettingsSnapshot(), null, 2500, 2500);
 
-        Log(FormattableString.Invariant($"MOD_LOAD ZenExile 1.1.0 client initialized: {Describe(_settings)}"));
-        context.Logger.Info("ZenExile 1.1.0 loaded: live NMOD settings sync active (native SDK typed settings schema + Changed watch + 1s snapshot poll).");
+        var ver = context.Manifest?.Version ?? "1.2.1";
+        Log(FormattableString.Invariant($"MOD_LOAD ZenExile {ver} client initialized: {Describe(_settings)}"));
+        context.Logger.Info($"ZenExile {ver} loaded: live NMOD settings sync active (native SDK typed settings schema + Changed watch + 1s snapshot poll).");
         SendSettingsToServer("Load");
     }
 
@@ -337,7 +352,18 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
         if (Interlocked.Exchange(ref _polling, 1) != 0) return;
         try
         {
-            if (_unloading) return;
+            if (_unloading || _context is not { } ctx) return;
+            string settingsPath = Path.Combine(ctx.ModDataDirectory, "user-settings.json");
+            DateTime writeUtc = DateTime.MinValue;
+            long length = -1;
+            if (File.Exists(settingsPath))
+            {
+                writeUtc = File.GetLastWriteTimeUtc(settingsPath);
+                length = new FileInfo(settingsPath).Length;
+            }
+            if (writeUtc == _lastSettingsWriteUtc && length == _lastSettingsLength) return;
+            _lastSettingsWriteUtc = writeUtc;
+            _lastSettingsLength = length;
             SendSettingsToServer("Poll");
         }
         finally { Interlocked.Exchange(ref _polling, 0); }
@@ -485,6 +511,8 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
 
         static void ApplySettingValue(string key, JsonElement value, ZenExileSettings s)
         {
+            int dot = key.LastIndexOf('.');
+            if (dot >= 0 && dot + 1 < key.Length) key = key.Substring(dot + 1);
             switch (key)
             {
                 case "AutoOpenEnabled": s.AutoOpen.AutoOpenEnabled = ReadBool(value, s.AutoOpen.AutoOpenEnabled); break;
@@ -518,6 +546,10 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
                 case "VacuumCorruptedNightmareMaps": s.MapVacuumFilters.VacuumCorruptedNightmareMaps = ReadBool(value, s.MapVacuumFilters.VacuumCorruptedNightmareMaps); break;
                 case "VacuumGuardianMaps": s.MapVacuumFilters.VacuumGuardianMaps = ReadBool(value, s.MapVacuumFilters.VacuumGuardianMaps); break;
                 case "VacuumCorruptedGuardianMaps": s.MapVacuumFilters.VacuumCorruptedGuardianMaps = ReadBool(value, s.MapVacuumFilters.VacuumCorruptedGuardianMaps); break;
+                case "VacuumExpeditionLogbooks": s.MapVacuumFilters.VacuumExpeditionLogbooks = ReadBool(value, s.MapVacuumFilters.VacuumExpeditionLogbooks); break;
+                case "VacuumHeistContracts": s.MapVacuumFilters.VacuumHeistContracts = ReadBool(value, s.MapVacuumFilters.VacuumHeistContracts); break;
+                case "VacuumHeistBlueprints": s.MapVacuumFilters.VacuumHeistBlueprints = ReadBool(value, s.MapVacuumFilters.VacuumHeistBlueprints); break;
+                case "VacuumDeepwaterCharts": s.MapVacuumFilters.VacuumDeepwaterCharts = ReadBool(value, s.MapVacuumFilters.VacuumDeepwaterCharts); break;
                 case "HhNoShroudWalker": s.HeadhunterFilter.HhNoShroudWalker = ReadBool(value, s.HeadhunterFilter.HhNoShroudWalker); break;
                 case "HhNoIcePrison": s.HeadhunterFilter.HhNoIcePrison = ReadBool(value, s.HeadhunterFilter.HhNoIcePrison); break;
                 case "HhNoTemporalBubble": s.HeadhunterFilter.HhNoTemporalBubble = ReadBool(value, s.HeadhunterFilter.HhNoTemporalBubble); break;
@@ -609,7 +641,7 @@ public sealed class ZenExileClientMod : IClientMod, IDisposable
                 string? directory = Path.GetDirectoryName(_logPath);
                 if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
                 var sb = new StringBuilder();
-                sb.AppendLine("=== ZenExile 1.1.0 client log ===");
+                sb.Append("=== ZenExile ").Append(_context?.Manifest?.Version ?? "1.2.1").AppendLine(" client log ===");
                 sb.Append("resetReason: ").AppendLine(reason);
                 sb.Append("resetUtc: ").AppendLine(DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
                 sb.AppendLine("Format: session log (max 1000 lines: first 30 startup + last 970 events), cleared only on mod load.");

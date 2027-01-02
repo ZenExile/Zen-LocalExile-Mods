@@ -102,7 +102,7 @@ internal static class ZenExileServerSync
             return true;
         }
 
-        apply(updated);
+        updated = apply(updated);
         WriteLiveSettings(mod, updated);
         mod.Log(FormattableString.Invariant(
             $"NMOD_SYNC character='{character}' applied live: autoOpen={updated.AutoOpen.AutoOpenEnabled}/{updated.AutoOpen.AutoOpenRadius} fixedSize={updated.CharacterVisuals.FixedCharSize} currency={updated.LootVacuum.CurrencyVacuumEnabled}/{updated.LootVacuum.CurrencyVacuumRadius} map={updated.MapVacuumFilters.MapVacuumEnabled}/{updated.MapVacuumFilters.MapVacuumRadius}/tier{updated.MapVacuumFilters.MapVacuumMinTier} hh={updated.HeadhunterFilter.HhNoShroudWalker},{updated.HeadhunterFilter.HhNoIcePrison},{updated.HeadhunterFilter.HhNoTemporalBubble},{updated.HeadhunterFilter.HhNoEchoist},{updated.HeadhunterFilter.HhNoManaSiphoner},{updated.HeadhunterFilter.HhNoMagmaBarrier},{updated.HeadhunterFilter.HhNoTrickster}"));
@@ -181,7 +181,11 @@ internal static class ZenExileServerSync
                 ReadBool(mfEl, "VacuumNightmareMaps", mf.VacuumNightmareMaps),
                 ReadBool(mfEl, "VacuumCorruptedNightmareMaps", mf.VacuumCorruptedNightmareMaps),
                 ReadBool(mfEl, "VacuumGuardianMaps", mf.VacuumGuardianMaps),
-                ReadBool(mfEl, "VacuumCorruptedGuardianMaps", mf.VacuumCorruptedGuardianMaps));
+                ReadBool(mfEl, "VacuumCorruptedGuardianMaps", mf.VacuumCorruptedGuardianMaps),
+                ReadBool(mfEl, "VacuumExpeditionLogbooks", mf.VacuumExpeditionLogbooks),
+                ReadBool(mfEl, "VacuumHeistContracts", mf.VacuumHeistContracts),
+                ReadBool(mfEl, "VacuumHeistBlueprints", mf.VacuumHeistBlueprints),
+                ReadBool(mfEl, "VacuumDeepwaterCharts", mf.VacuumDeepwaterCharts));
         }
 
         ZenExileMod.HeadhunterFilterGroup hh = current.HeadhunterFilter;

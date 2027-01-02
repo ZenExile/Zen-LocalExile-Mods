@@ -10,15 +10,15 @@
     "releases":  [
                      {
                          "id":  "zenexile",
-                         "version":  "1.2.0",
-                         "tag":  "zenexile-v1.2.0",
+                         "version":  "1.2.1",
+                         "tag":  "zenexile-v1.2.1",
                          "releaseId":  0,
                          "assetId":  0,
-                         "zipName":  "zenexile-1.2.0.zip",
-                         "zipBytes":  139508,
-                         "sha256":  "acf22f6739d4e7cd04013c66c34a74da466aa27f988522f2c87d8bb94b469175",
+                         "zipName":  "zenexile-1.2.1.zip",
+                         "zipBytes":  139470,
+                         "sha256":  "ab2204ca9c097aa1c399b405127c9b7f4383351d19a244b70a3662bb4739ecb6",
                          "publishedUtc":  "2026-12-31T13:42:16Z",
-                         "notes":  "ZenExile 1.2.0: updated server and client binaries. Install with Waypoint; manual targets: Mods/Binaries/zenexile/ and Client/Mods/zenexile/.",
+                         "notes":  "ZenExile 1.2.1: updated server and client binaries. Install with Waypoint; manual targets: Mods/Binaries/zenexile/ and Client/Mods/zenexile/.",
                          "downloadCount":  0
                      },
                      {
